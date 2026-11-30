@@ -58,6 +58,7 @@ export default async function CulturaMundialPage({ params }: Props) {
     { data: nomes },
     { data: variedades },
     { data: referencias },
+    { data: imagens },
   ] = await Promise.all([
     supabase
       .from("pesquisa_culturas_nomes")
@@ -74,6 +75,15 @@ export default async function CulturaMundialPage({ params }: Props) {
       .from("pesquisa_culturas_referencias")
       .select("fonte_id, citacao")
       .eq("cultura_id", id),
+    supabase
+      .from("pesquisa_culturas_imagens")
+      .select(
+        "id, titulo, descricao, categoria, url_imagem, texto_alternativo, autor_imagem, instituicao, ano_publicacao, licenca, ordem, imagem_principal"
+      )
+      .eq("cultura_id", id)
+      .eq("estado", "publicado")
+      .order("imagem_principal", { ascending: false })
+      .order("ordem", { ascending: true }),
   ]);
 
   const [
@@ -142,6 +152,15 @@ export default async function CulturaMundialPage({ params }: Props) {
   const nomePrincipal =
     nomes?.find((nome) => nome.principal)?.nome || cultura.nome_cientifico;
 
+  const imagensPublicadas = imagens || [];
+  const imagemPrincipal =
+    imagensPublicadas.find((imagem) => imagem.imagem_principal) ||
+    imagensPublicadas[0] ||
+    null;
+  const imagensGaleria = imagemPrincipal
+    ? imagensPublicadas.filter((imagem) => imagem.id !== imagemPrincipal.id)
+    : imagensPublicadas;
+
   const grupos: { titulo: string; campos: Campo[] }[] = [
     {
       titulo: "Identificação botânica",
@@ -189,40 +208,157 @@ export default async function CulturaMundialPage({ params }: Props) {
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-800">
-      <header className="bg-gradient-to-br from-green-950 via-green-900 to-green-800 text-white">
-        <div className="mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-16">
-          <Link
-            href="/agricultura"
-            className="text-sm font-medium text-green-100 hover:text-white"
-          >
-            ← Agricultura
-          </Link>
+      <header className="relative isolate overflow-hidden bg-gradient-to-br from-green-950 via-green-900 to-green-800 text-white">
+  {imagemPrincipal && (
+    <img
+      src={imagemPrincipal.url_imagem}
+      alt=""
+      aria-hidden="true"
+      className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
+    />
+  )}
 
-          <p className="mt-9 text-xs font-bold uppercase tracking-[0.2em] text-green-300">
-            Catálogo mundial de culturas
-          </p>
+  <div className="absolute inset-0 -z-10 bg-gradient-to-r from-green-950/90 via-green-950/75 to-green-900/60" />
 
-          <h1 className="mt-3 text-3xl font-bold tracking-tight md:text-5xl">
-            {nomePrincipal}
-          </h1>
+  <div className="relative mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-16">
+    <Link
+      href="/agricultura"
+      className="text-sm font-medium text-green-100 hover:text-white"
+    >
+      ← Agricultura
+    </Link>
 
-          <p className="mt-3 text-lg italic text-green-100">
-            {cultura.nome_cientifico}
-          </p>
+    <p className="mt-9 text-xs font-bold uppercase tracking-[0.2em] text-green-300">
+      Catálogo mundial de culturas
+    </p>
 
-          {cultura.familia_botanica && (
-            <p className="mt-2 text-sm text-green-200">
-              Família: {cultura.familia_botanica}
-            </p>
-          )}
+    <h1 className="mt-3 text-3xl font-bold tracking-tight md:text-5xl">
+      {nomePrincipal}
+    </h1>
 
-          <span className="mt-6 inline-block rounded-full border border-green-400/40 bg-green-800/60 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-green-100">
-            {cultura.categoria}
-          </span>
-        </div>
-      </header>
+    <p className="mt-3 text-lg italic text-green-100">
+      {cultura.nome_cientifico}
+    </p>
+
+    {cultura.familia_botanica && (
+      <p className="mt-2 text-sm text-green-200">
+        Família: {cultura.familia_botanica}
+      </p>
+    )}
+
+    <span className="mt-6 inline-block rounded-full border border-green-400/40 bg-green-800/60 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-green-100">
+      {cultura.categoria}
+    </span>
+  </div>
+</header>
 
       <div className="mx-auto max-w-6xl space-y-8 px-5 py-10 md:px-8">
+        {imagemPrincipal && (
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="grid gap-0 md:grid-cols-2">
+              <div className="relative min-h-72 bg-slate-100 md:min-h-[420px]">
+                <img
+                  src={imagemPrincipal.url_imagem}
+                  alt={
+                    imagemPrincipal.texto_alternativo ||
+                    imagemPrincipal.titulo ||
+                    nomePrincipal
+                  }
+                  loading="eager"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              </div>
+              <div className="flex flex-col justify-center p-6 md:p-9">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-green-700">
+                  Imagem principal
+                </p>
+                <h2 className="mt-3 text-2xl font-bold text-slate-900">
+                  {imagemPrincipal.titulo}
+                </h2>
+                {imagemPrincipal.descricao && (
+                  <p className="mt-3 whitespace-pre-line leading-7 text-slate-600">
+                    {imagemPrincipal.descricao}
+                  </p>
+                )}
+                <div className="mt-5 space-y-1 text-sm text-slate-500">
+                  {imagemPrincipal.autor_imagem && (
+                    <p>Autor: {imagemPrincipal.autor_imagem}</p>
+                  )}
+                  {imagemPrincipal.instituicao && (
+                    <p>Instituição: {imagemPrincipal.instituicao}</p>
+                  )}
+                  {imagemPrincipal.ano_publicacao && (
+                    <p>Ano: {imagemPrincipal.ano_publicacao}</p>
+                  )}
+                  {imagemPrincipal.licenca && (
+                    <p>Licença: {imagemPrincipal.licenca}</p>
+                  )}
+                  {imagemPrincipal.categoria && (
+                    <p>Categoria: {imagemPrincipal.categoria}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {imagensGaleria.length > 0 && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">
+                Galeria botânica
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Registos de imagem e respetiva identificação e atribuição.
+              </p>
+            </div>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {imagensGaleria.map((imagem) => (
+                <article
+                  key={imagem.id}
+                  className="overflow-hidden rounded-xl border border-slate-200"
+                >
+                  <div className="relative aspect-[4/3] bg-slate-100">
+                    <img
+                      src={imagem.url_imagem}
+                      alt={imagem.texto_alternativo || imagem.titulo}
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-semibold text-slate-900">
+                      {imagem.titulo}
+                    </h3>
+                    {imagem.descricao && (
+                      <p className="mt-2 text-sm leading-6 text-slate-600">
+                        {imagem.descricao}
+                      </p>
+                    )}
+                    <div className="mt-3 space-y-1 text-xs text-slate-500">
+                      {imagem.autor_imagem && (
+                        <p>Autor: {imagem.autor_imagem}</p>
+                      )}
+                      {imagem.instituicao && (
+                        <p>Instituição: {imagem.instituicao}</p>
+                      )}
+                      {imagem.ano_publicacao && (
+                        <p>Ano: {imagem.ano_publicacao}</p>
+                      )}
+                      {imagem.licenca && <p>Licença: {imagem.licenca}</p>}
+                      {imagem.categoria && (
+                        <p>Categoria: {imagem.categoria}</p>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
         {cultura.descricao && (
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-xl font-bold text-slate-900">Descrição geral</h2>
