@@ -425,7 +425,7 @@ export default function Home() {
       return textoPesquisa.includes(termo);
     });
 
-    const combinados = [...encontradosLocais, ...resultadosMundiais];
+    const combinados = [...resultadosMundiais, ...encontradosLocais];
 
     return combinados
       .filter((item, indice, lista) =>
