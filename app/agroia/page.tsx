@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import ReactMarkdown from "react-markdown";
 
 type Tecnologia = {
   id: number;
@@ -12,6 +13,17 @@ type Tecnologia = {
   beneficios: string[];
 };
 
+type CulturaAPI = {
+  id: string;
+  nome_comum: string;
+  nome_cientifico: string;
+};
+function normalizarMarkdown(texto: string): string {
+  return texto
+    .replace(/\\([\\`*_{}\[\]()#+\-.!>])/g, "$1")
+    .replace(/&nbsp;|&#x20;|&#32;/gi, " ")
+    .replace(/\r\n/g, "\n");
+}
 type Mensagem = {
   tipo: "utilizador" | "assistente";
   texto: string;
@@ -24,11 +36,11 @@ const provincias = [
   "Moxico", "Moxico Leste", "Namibe", "Uíge", "Zaire",
 ];
 
-const culturas = [
-  "Milho", "Mandioca", "Feijão", "Massango", "Massambala",
-  "Batata-doce", "Batata-rena", "Arroz", "Soja", "Café",
-  "Banana", "Tomate", "Cebola", "Hortícolas", "Fruteiras",
-  "Pecuária", "Aquacultura", "Apicultura", "Outra atividade",
+const atividadesAgropecuarias = [
+  "Pecuária",
+  "Aquacultura",
+  "Apicultura",
+  "Outra atividade",
 ];
 
 const tecnologias: Tecnologia[] = [
@@ -109,6 +121,8 @@ export default function AgroIAPage() {
   const [provincia, setProvincia] = useState("");
   const [municipio, setMunicipio] = useState("");
   const [cultura, setCultura] = useState("");
+  const [pesquisaCultura, setPesquisaCultura] = useState("");
+  const [culturas, setCulturas] = useState<CulturaAPI[]>([]);
   const [descricao, setDescricao] = useState("");
   const [foto, setFoto] = useState<File | null>(null);
   const [fotoPreview, setFotoPreview] = useState("");
@@ -129,7 +143,9 @@ export default function AgroIAPage() {
   const [fabricanteDrone, setFabricanteDrone] = useState("DJI");
   const [provinciaDrone, setProvinciaDrone] = useState("");
   const [culturaDrone, setCulturaDrone] = useState("");
+  const [pesquisaCulturaDrone, setPesquisaCulturaDrone] = useState("");
   const [estadoMissaoDrone, setEstadoMissaoDrone] = useState("");
+  const culturaDroneNome = culturas.find((item) => item.id === culturaDrone)?.nome_comum ?? (culturaDrone.startsWith("atividade:") ? culturaDrone.slice("atividade:".length) : culturaDrone);
   const chatRef = useRef<HTMLDivElement>(null);
   const fotoInputRef = useRef<HTMLInputElement>(null);
 
@@ -163,6 +179,22 @@ export default function AgroIAPage() {
         if (resposta.ok && dados.sucesso) {
           setEstadoIA("disponivel");
           if (dados.modelo) setModeloIA(dados.modelo);
+
+          const listaCulturas: CulturaAPI[] = Array.isArray(dados.culturas)
+            ? dados.culturas.filter(
+                (item: unknown): item is CulturaAPI => {
+                  if (!item || typeof item !== "object") return false;
+                  const registo = item as CulturaAPI;
+                  return (
+                    typeof registo.id === "string" &&
+                    typeof registo.nome_comum === "string" &&
+                    typeof registo.nome_cientifico === "string"
+                  );
+                },
+              )
+            : [];
+
+          setCulturas(listaCulturas);
         } else {
           setEstadoIA("indisponivel");
         }
@@ -256,7 +288,13 @@ export default function AgroIAPage() {
     setMensagemFormulario("");
     setRespostaFormulario("");
 
-    if (!provincia || !cultura || descricao.trim().length < 15) {
+    const culturaRegistada = culturas.find((item) => item.id === cultura);
+    const atividadeSelecionada = cultura.startsWith("atividade:")
+      ? cultura.slice("atividade:".length)
+      : "";
+    const nomeCultura = culturaRegistada?.nome_comum ?? atividadeSelecionada;
+
+    if (!provincia || !cultura || !nomeCultura || descricao.trim().length < 15) {
       setMensagemFormulario("Indica a província, a cultura ou atividade e descreve o problema com pelo menos 15 caracteres.");
       return;
     }
@@ -265,11 +303,11 @@ export default function AgroIAPage() {
 
     try {
       const resposta = await consultarIA({
-        descricao: `Pedido de orientação técnica. Cultura ou atividade: ${cultura}. Província: ${provincia}. Município: ${municipio || "Não informado"}. Descrição: ${descricao.trim()}`,
+        descricao: `Pedido de orientação técnica. Cultura ou atividade: ${nomeCultura}. Província: ${provincia}. Município: ${municipio || "Não informado"}. Descrição: ${descricao.trim()}`,
         provincia,
         municipio,
-        cultura,
-        atividade: cultura,
+        cultura: nomeCultura,
+        atividade: atividadeSelecionada || nomeCultura,
       });
 
       setRespostaFormulario(resposta);
@@ -451,6 +489,22 @@ export default function AgroIAPage() {
         .agroia-upload p { color: var(--cinza); font-size: 11px; line-height: 1.7; }
         .agroia-form-message { margin-top: 17px; padding: 12px 14px; background: #fff8f6; border: 1px solid #f0c7bc; border-radius: 6px; color: #8d3524; font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
         .agroia-form-result { margin-top: 18px; padding: 18px; border: 1px solid #cfe6d4; border-radius: 8px; background: #f7fcf8; }
+                .agroia-markdown { color: #304b37; font-size: 13px; line-height: 1.9; overflow-wrap: anywhere; }
+        .agroia-markdown > :first-child { margin-top: 0; }
+        .agroia-markdown > :last-child { margin-bottom: 0; }
+        .agroia-markdown h1, .agroia-markdown h2, .agroia-markdown h3 { color: #166534; font-weight: 800; margin: 20px 0 9px; line-height: 1.4; }
+        .agroia-markdown h1 { font-size: 19px; }
+        .agroia-markdown h2 { font-size: 16px; }
+        .agroia-markdown h3 { font-size: 14px; }
+        .agroia-markdown p { margin: 9px 0; }
+        .agroia-markdown ul, .agroia-markdown ol { padding-left: 23px; margin: 10px 0; }
+        .agroia-markdown li { margin: 5px 0; }
+        .agroia-markdown strong { color: #214b2d; font-weight: 800; }
+        .agroia-markdown blockquote { border-left: 3px solid #86b994; padding-left: 12px; margin: 12px 0; color: #526b58; }
+        .agroia-message.assistente .agroia-markdown { color: inherit; font-size: inherit; }
+        .agroia-message.assistente .agroia-markdown h1,
+        .agroia-message.assistente .agroia-markdown h2,
+        .agroia-message.assistente .agroia-markdown h3 { font-size: 13px; }
         .agroia-form-result h3 { color: var(--verde); margin: 0 0 12px; }
         .agroia-form-result p { color: #304b37; font-size: 13px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
         .agroia-form-note { color: #849084; font-size: 10px; line-height: 1.7; margin-top: 18px; }
@@ -642,14 +696,36 @@ export default function AgroIAPage() {
                 </div>
                 <div className="agroia-drone-field">
                   <label htmlFor="agroia-drone-cultura">Cultura a monitorizar</label>
-                  <select id="agroia-drone-cultura" value={culturaDrone} onChange={(event) => setCulturaDrone(event.target.value)}>
-                    <option value="">Seleccionar</option>
-                    {culturas.map((item) => <option key={item} value={item}>{item}</option>)}
-                  </select>
+                  <input
+                    id="agroia-drone-cultura"
+                    list="agroia-drone-culturas-opcoes"
+                    value={pesquisaCulturaDrone}
+                    onChange={(event) => {
+                      const valor = event.target.value;
+                      setPesquisaCulturaDrone(valor);
+                      const selecionada = culturas.find(
+                        (item) =>
+                          `${item.nome_comum} — ${item.nome_cientifico}` === valor ||
+                          item.nome_cientifico === valor
+                      );
+                      const atividade = atividadesAgropecuarias.find((item) => item === valor);
+                      setCulturaDrone(selecionada?.id ?? (atividade ? `atividade:${atividade}` : ""));
+                    }}
+                    placeholder="Escreve o nome comum ou científico..."
+                    autoComplete="off"
+                  />
+                  <datalist id="agroia-drone-culturas-opcoes">
+                    {culturas.map((item) => (
+                      <option key={item.id} value={`${item.nome_comum} — ${item.nome_cientifico}`} />
+                    ))}
+                    {atividadesAgropecuarias.map((item) => (
+                      <option key={`drone-atividade-${item}`} value={item} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
               <div className="agroia-drone-actions">
-                <button type="button" className="agroia-btn agroia-btn-primary" onClick={() => setEstadoMissaoDrone(provinciaDrone && culturaDrone ? `Registo de demonstração preparado: ${culturaDrone}, província de ${provinciaDrone}, integração pretendida ${fabricanteDrone}. Ainda não foi criada uma missão real nem contactado qualquer drone.` : "Selecciona a província e a cultura para preparar o registo de demonstração.")}>Preparar missão de demonstração</button>
+                <button type="button" className="agroia-btn agroia-btn-primary" onClick={() => setEstadoMissaoDrone(provinciaDrone && culturaDrone ? `Registo de demonstração preparado: ${culturaDroneNome}, província de ${provinciaDrone}, integração pretendida ${fabricanteDrone}. Ainda não foi criada uma missão real nem contactado qualquer drone.` : "Selecciona a província e a cultura para preparar o registo de demonstração.")}>Preparar missão de demonstração</button>
                 <button type="button" className="agroia-btn agroia-btn-outline" onClick={() => setEstadoMissaoDrone(`A integração ${fabricanteDrone} requer avaliação técnica, equipamento compatível, documentação e credenciais autorizadas. Nenhuma ligação foi iniciada.`)}>Ver requisitos da API</button>
               </div>
               {estadoMissaoDrone && <div className="agroia-drone-message" role="status">{estadoMissaoDrone}</div>}
@@ -709,7 +785,11 @@ export default function AgroIAPage() {
             <div className="agroia-chat-messages" ref={chatRef} aria-live="polite" aria-label="Conversa com a AgroIA">
               {conversa.map((mensagem, indice) => (
                 <div key={`${indice}-${mensagem.tipo}`} className={`agroia-message ${mensagem.tipo}`}>
-                  {mensagem.texto}
+                  {mensagem.tipo === "assistente" ? (
+                    <ReactMarkdown>{normalizarMarkdown(mensagem.texto)}</ReactMarkdown>
+                  ) : (
+                    mensagem.texto
+                  )}
                 </div>
               ))}
               {carregandoChat && <div className="agroia-message assistente">A IA está a preparar a resposta. O modelo Gemini pode demorar alguns segundos...</div>}
@@ -808,10 +888,33 @@ export default function AgroIAPage() {
                   </div>
                   <div className="agroia-field full">
                     <label htmlFor="agroia-cultura">Cultura ou atividade *</label>
-                    <select id="agroia-cultura" value={cultura} onChange={(event) => setCultura(event.target.value)} required>
-                      <option value="">Selecionar cultura ou atividade</option>
-                      {culturas.map((item) => <option key={item} value={item}>{item}</option>)}
-                    </select>
+                    <input
+                      id="agroia-cultura"
+                      list="agroia-culturas-opcoes"
+                      value={pesquisaCultura}
+                      onChange={(event) => {
+                        const valor = event.target.value;
+                        setPesquisaCultura(valor);
+                        const selecionada = culturas.find(
+                          (item) =>
+                            `${item.nome_comum} — ${item.nome_cientifico}` === valor ||
+                            item.nome_cientifico === valor
+                        );
+                        const atividade = atividadesAgropecuarias.find((item) => item === valor);
+                        setCultura(selecionada?.id ?? (atividade ? `atividade:${atividade}` : ""));
+                      }}
+                      placeholder="Escreve o nome comum ou científico..."
+                      autoComplete="off"
+                      required
+                    />
+                    <datalist id="agroia-culturas-opcoes">
+                      {culturas.map((item) => (
+                        <option key={item.id} value={`${item.nome_comum} — ${item.nome_cientifico}`} />
+                      ))}
+                      {atividadesAgropecuarias.map((item) => (
+                        <option key={`atividade-${item}`} value={item} />
+                      ))}
+                    </datalist>
                   </div>
                   <div className="agroia-field full">
                     <label htmlFor="agroia-descricao">Descrição do problema *</label>
@@ -830,7 +933,7 @@ export default function AgroIAPage() {
                   </div>
                 </div>
                 {mensagemFormulario && <div className="agroia-form-message" role="alert">{mensagemFormulario}</div>}
-                {respostaFormulario && <div className="agroia-form-result"><h3>Resposta da AgroIA</h3><p>{respostaFormulario}</p></div>}
+                {respostaFormulario && <div className="agroia-form-result"><h3>Resposta da AgroIA</h3><div className="agroia-markdown"><ReactMarkdown>{normalizarMarkdown(respostaFormulario)}</ReactMarkdown></div></div>}
                 <div className="agroia-form-note">A resposta é gerada pelo modelo Gemini e pode conter imprecisões. Não a uses como única base para tratamentos ou decisões de risco.</div>
                 <div className="agroia-form-actions">
                   <button type="button" className="agroia-btn agroia-btn-outline" onClick={fecharDiagnostico} disabled={carregandoFormulario}>Fechar</button>
