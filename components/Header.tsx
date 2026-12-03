@@ -1,29 +1,42 @@
-
 "use client";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import PesquisaGlobal from "@/components/PesquisaGlobal";
 
+const acessos = [
+  { nome: "Início", rota: "/" },
+  { nome: "Agricultura", rota: "/agricultura" },
+  { nome: "Floricultura", rota: "/floricultura" },
+  { nome: "Florestas", rota: "/florestas" },
+  { nome: "Pecuária", rota: "/pecuaria" },
+  { nome: "Pesca", rota: "/pesca" },
+  { nome: "Solos", rota: "/solos" },
+  { nome: "Clima", rota: "/clima" },
+  { nome: "Investigação", rota: "/investigacao" },
+  { nome: "Tecnologias", rota: "/tecnologias" },
+  { nome: "Biblioteca", rota: "/biblioteca" },
+  { nome: "AgroAcademia", rota: "/agroacademia" },
+  { nome: "Dados", rota: "/dados" },
+  { nome: "Mapa Agrícola", rota: "/mapa" },
+  { nome: "Directório", rota: "/directorio" },
+  { nome: "Províncias", rota: "/provincias" },
+  { nome: "Notícias", rota: "/noticias" },
+  { nome: "Mercado", rota: "/mercado" },
+];
+
 export default function Header() {
   const [menuAberto, setMenuAberto] = useState(false);
-  const [dropdownAberto, setDropdownAberto] = useState<string | null>(null);
   const [pesquisaAberta, setPesquisaAberta] = useState(false);
-
   const headerRef = useRef<HTMLElement | null>(null);
 
   function fecharMenu() {
     setMenuAberto(false);
-    setDropdownAberto(null);
   }
 
-  function alternarDropdown(nome: string) {
-    setDropdownAberto((atual) => (atual === nome ? null : nome));
-  }
 
   function abrirMenu() {
     setMenuAberto((atual) => !atual);
-    setDropdownAberto(null);
   }
 
   function abrirPesquisa() {
@@ -79,18 +92,20 @@ export default function Header() {
         }
 
         .agro-header-inner {
-          width: min(96%, 1600px);
-          min-height: 82px;
+          width: min(97%, 1600px);
           margin: 0 auto;
-          display: flex;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas:
+            "logo actions"
+            "nav nav";
           align-items: center;
-          justify-content: space-between;
-          gap: 20px;
+          gap: 0 18px;
+          padding-top: 8px;
         }
 
-        /* LOGÓTIPO */
-
         .agro-logo {
+          grid-area: logo;
           display: flex;
           align-items: center;
           flex-shrink: 0;
@@ -101,8 +116,8 @@ export default function Header() {
 
         .agro-logo-symbol {
           display: block;
-          width: 52px;
-          height: 52px;
+          width: 48px;
+          height: 48px;
           flex-shrink: 0;
           transition: transform .25s ease;
         }
@@ -139,43 +154,37 @@ export default function Header() {
           white-space: nowrap;
         }
 
-        /* NAVEGAÇÃO */
-
         .agro-main-nav {
+          grid-area: nav;
           display: flex;
-          flex: 1;
+          width: 100%;
           min-width: 0;
           align-items: center;
           justify-content: center;
-          gap: clamp(10px, 1.4vw, 23px);
+          flex-wrap: wrap;
+          gap: 2px clamp(10px, 1.25vw, 20px);
+          padding: 4px 0 11px;
         }
 
-        .agro-main-nav > a,
-        .agro-dropdown-button {
+        .agro-main-nav > a {
           position: relative;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 7px;
-          padding: 30px 0;
-          border: 0;
-          background: transparent;
+          padding: 9px 0;
           color: #ffffff !important;
-          font-family: Arial, Helvetica, sans-serif;
-          font-size: 13px;
+          font-size: 12px;
           font-weight: 700;
           line-height: 1.3;
           text-decoration: none;
           white-space: nowrap;
-          cursor: pointer;
           transition: color .2s ease;
         }
 
-        .agro-main-nav > a::after,
-        .agro-dropdown-button::after {
+        .agro-main-nav > a::after {
           position: absolute;
           right: 0;
-          bottom: 21px;
+          bottom: 3px;
           left: 0;
           height: 2px;
           border-radius: 5px;
@@ -186,81 +195,19 @@ export default function Header() {
           transition: transform .2s ease;
         }
 
-        .agro-main-nav > a:hover,
-        .agro-dropdown-button:hover,
-        .agro-dropdown-button[aria-expanded="true"] {
+        .agro-main-nav > a:hover {
           color: #86efac !important;
         }
 
-        .agro-main-nav > a:hover::after,
-        .agro-dropdown-button:hover::after {
+        .agro-main-nav > a:hover::after {
           transform: scaleX(1);
         }
 
-        .agro-dropdown {
-          position: relative;
-          display: flex;
-          align-items: center;
-        }
-
-        .agro-dropdown-arrow {
-          font-size: 9px;
-          color: inherit;
-          transition: transform .2s ease;
-        }
-
-        .agro-dropdown-button[aria-expanded="true"] .agro-dropdown-arrow {
-          transform: rotate(180deg);
-        }
-
-        /* MENUS SUSPENSOS: FUNDO BRANCO E TEXTO PRETO */
-
-        .agro-dropdown-menu {
-          position: absolute;
-          top: calc(100% - 8px);
-          left: -18px;
-          z-index: 1001;
-          display: none;
-          flex-direction: column;
-          min-width: 230px;
-          padding: 9px;
-          border: 1px solid #dbe7dd;
-          border-radius: 13px;
-          background: #ffffff;
-          box-shadow: 0 18px 40px rgba(0,0,0,.2);
-        }
-
-        .agro-dropdown-menu.is-open {
-          display: flex;
-        }
-
-        .agro-dropdown-menu a {
-          display: block;
-          padding: 12px 13px;
-          border-radius: 8px;
-          background: #ffffff;
-          color: #111827 !important;
-          font-size: 13px;
-          font-weight: 700;
-          line-height: 1.4;
-          text-decoration: none;
-          transition: background .2s ease, color .2s ease,
-            padding-left .2s ease;
-        }
-
-        .agro-dropdown-menu a:hover {
-          padding-left: 17px;
-          background: #e8f5ec;
-          color: #14532d !important;
-        }
-
-        /* BOTÕES DE ACÇÃO */
-
-        .agro-header-actions {
+.agro-header-actions {
+          grid-area: actions;
           display: flex;
           align-items: center;
           justify-content: flex-end;
-          flex-shrink: 0;
           gap: 9px;
         }
 
@@ -292,7 +239,6 @@ export default function Header() {
         .agro-search-button:hover {
           border-color: #86efac;
           background: #205b3f;
-          color: #ffffff !important;
         }
 
         .agro-search-icon {
@@ -312,7 +258,6 @@ export default function Header() {
         .agro-ai-button:hover {
           transform: translateY(-1px);
           background: #86efac;
-          color: #123522 !important;
         }
 
         .agro-mobile-toggle,
@@ -320,12 +265,10 @@ export default function Header() {
           display: none;
         }
 
-        /* TABLETS E ECRÃS MÉDIOS */
-
-        @media (max-width: 1250px) {
+        @media (max-width: 1250px) and (min-width: 951px) {
           .agro-header-inner {
-            width: 97%;
-            gap: 12px;
+            width: 98%;
+            gap: 0 10px;
           }
 
           .agro-logo {
@@ -333,8 +276,8 @@ export default function Header() {
           }
 
           .agro-logo-symbol {
-            width: 44px;
-            height: 44px;
+            width: 42px;
+            height: 42px;
           }
 
           .agro-logo-title {
@@ -351,36 +294,26 @@ export default function Header() {
           }
 
           .agro-main-nav {
-            gap: 10px;
+            column-gap: 12px;
           }
 
-          .agro-main-nav > a,
-          .agro-dropdown-button {
+          .agro-main-nav > a {
             font-size: 11px;
           }
 
-          .agro-header-actions {
-            gap: 6px;
-          }
-
-          .agro-search-button {
-            padding: 0 10px;
-            font-size: 11px;
-          }
-
+          .agro-search-button,
           .agro-ai-button {
-            min-width: 70px;
-            padding: 0 11px;
             font-size: 11px;
           }
         }
 
-        /* MENU RESPONSIVO */
-
         @media (max-width: 950px) {
           .agro-header-inner {
             position: relative;
+            display: flex;
+            justify-content: space-between;
             min-height: 76px;
+            padding-top: 0;
           }
 
           .agro-mobile-toggle {
@@ -412,11 +345,12 @@ export default function Header() {
           .agro-main-nav {
             position: absolute;
             top: 100%;
-            right: -1.55%;
-            left: -1.55%;
+            right: -1%;
+            left: -1%;
             display: none;
             align-items: stretch;
             flex-direction: column;
+            flex-wrap: nowrap;
             gap: 0;
             max-height: calc(100dvh - 76px);
             overflow-y: auto;
@@ -430,47 +364,20 @@ export default function Header() {
             display: flex;
           }
 
-          .agro-main-nav > a,
-          .agro-dropdown-button {
+          .agro-main-nav > a {
             width: 100%;
-            justify-content: space-between;
-            padding: 15px 5px;
+            justify-content: flex-start;
+            padding: 14px 5px;
             border-bottom: 1px solid rgba(255,255,255,.14);
-            color: #ffffff !important;
             font-size: 14px;
-            text-align: left;
           }
 
-          .agro-main-nav > a::after,
-          .agro-dropdown-button::after {
+          .agro-main-nav > a::after {
             display: none;
           }
 
-          .agro-dropdown {
-            display: flex;
-            flex-direction: column;
-            align-items: stretch;
-          }
-
-          .agro-dropdown-menu {
-            position: static;
-            width: 100%;
-            min-width: 0;
-            margin: 5px 0 9px;
-            border: 1px solid #dbe7dd;
-            border-radius: 10px;
-            background: #ffffff;
-            box-shadow: none;
-          }
-
-          .agro-dropdown-menu a {
-            padding: 13px 15px;
-            color: #111827 !important;
-            font-size: 13px;
-          }
-
-          .agro-header-actions {
-            margin-left: auto;
+.agro-header-actions {
+            display: none;
           }
 
           .agro-mobile-actions {
@@ -500,14 +407,12 @@ export default function Header() {
             cursor: pointer;
           }
 
-          .agro-mobile-actions a:last-child {
+          .agro-mobile-actions a {
             border-color: #4ade80;
             background: #4ade80;
             color: #123522 !important;
           }
         }
-
-        /* TELEMÓVEIS */
 
         @media (max-width: 560px) {
           .agro-header-inner {
@@ -539,10 +444,6 @@ export default function Header() {
             display: none;
           }
 
-          .agro-header-actions {
-            display: none;
-          }
-
           .agro-mobile-toggle {
             min-height: 38px;
             padding: 0 9px;
@@ -569,8 +470,6 @@ export default function Header() {
 
       <header ref={headerRef} className="agro-header">
         <div className="agro-header-inner">
-          {/* LOGÓTIPO */}
-
           <Link
             href="/"
             className="agro-logo"
@@ -654,8 +553,6 @@ export default function Header() {
             </span>
           </Link>
 
-          {/* BOTÃO DO MENU MÓVEL */}
-
           <button
             type="button"
             className="agro-mobile-toggle"
@@ -682,8 +579,6 @@ export default function Header() {
             {menuAberto ? "Fechar" : "Menu"}
           </button>
 
-          {/* MENU PRINCIPAL */}
-
           <nav
             id="agro-menu-principal"
             className={`agro-main-nav ${
@@ -691,133 +586,15 @@ export default function Header() {
             }`}
             aria-label="Menu principal"
           >
-            <Link href="/" onClick={fecharMenu}>
-              Início
-            </Link>
-
-            {/* PRODUÇÃO */}
-
-            <div className="agro-dropdown">
-              <button
-                type="button"
-                className="agro-dropdown-button"
-                onClick={() => alternarDropdown("producao")}
-                aria-expanded={dropdownAberto === "producao"}
+            {acessos.map((acesso) => (
+              <Link
+                key={acesso.rota}
+                href={acesso.rota}
+                onClick={fecharMenu}
               >
-                <span>Produção</span>
-                <span className="agro-dropdown-arrow" aria-hidden="true">
-                  {dropdownAberto === "producao" ? "▲" : "▼"}
-                </span>
-              </button>
-
-              <div
-                className={`agro-dropdown-menu ${
-                  dropdownAberto === "producao" ? "is-open" : ""
-                }`}
-              >
-                <Link href="/agricultura" onClick={fecharMenu}>
-                  Agricultura
-                </Link>
-                <Link href="/floricultura" onClick={fecharMenu}>
-                  Floricultura
-                </Link>
-                <Link href="/florestas" onClick={fecharMenu}>
-                  Florestas
-                </Link>
-                <Link href="/pecuaria" onClick={fecharMenu}>
-                  Pecuária
-                </Link>
-                <Link href="/pesca" onClick={fecharMenu}>
-                  Pesca
-                </Link>
-                <Link href="/solos" onClick={fecharMenu}>
-                  Solos
-                </Link>
-                <Link href="/clima" onClick={fecharMenu}>
-                  Clima
-                </Link>
-              </div>
-            </div>
-
-            {/* CONHECIMENTO */}
-
-            <div className="agro-dropdown">
-              <button
-                type="button"
-                className="agro-dropdown-button"
-                onClick={() => alternarDropdown("conhecimento")}
-                aria-expanded={dropdownAberto === "conhecimento"}
-              >
-                <span>Conhecimento</span>
-                <span className="agro-dropdown-arrow" aria-hidden="true">
-                  {dropdownAberto === "conhecimento" ? "▲" : "▼"}
-                </span>
-              </button>
-
-              <div
-                className={`agro-dropdown-menu ${
-                  dropdownAberto === "conhecimento" ? "is-open" : ""
-                }`}
-              >
-                <Link href="/investigacao" onClick={fecharMenu}>
-                  Investigação
-                </Link>
-                <Link href="/tecnologias" onClick={fecharMenu}>
-                  Tecnologias
-                </Link>
-                <Link href="/biblioteca" onClick={fecharMenu}>
-                  Biblioteca
-                </Link>
-                <Link href="/agroacademia" onClick={fecharMenu}>
-                  AgroAcademia
-                </Link>
-              </div>
-            </div>
-
-            {/* DADOS E MAPAS */}
-
-            <div className="agro-dropdown">
-              <button
-                type="button"
-                className="agro-dropdown-button"
-                onClick={() => alternarDropdown("dados")}
-                aria-expanded={dropdownAberto === "dados"}
-              >
-                <span>Dados &amp; Mapas</span>
-                <span className="agro-dropdown-arrow" aria-hidden="true">
-                  {dropdownAberto === "dados" ? "▲" : "▼"}
-                </span>
-              </button>
-
-              <div
-                className={`agro-dropdown-menu ${
-                  dropdownAberto === "dados" ? "is-open" : ""
-                }`}
-              >
-                <Link href="/dados" onClick={fecharMenu}>
-                  Dados
-                </Link>
-                <Link href="/mapa" onClick={fecharMenu}>
-                  Mapa Agrícola
-                </Link>
-                <Link href="/directorio" onClick={fecharMenu}>
-                  Directório
-                </Link>
-                <Link href="/agroia" onClick={fecharMenu}>
-                  AGROIA
-                </Link>
-              </div>
-            </div>
-
-            <Link href="/noticias" onClick={fecharMenu}>
-              Notícias
-            </Link>
-            <Link href="/mercado" onClick={fecharMenu}>
-              Mercado
-            </Link>
-
-            {/* ACÇÕES PARA TELEMÓVEIS */}
-
+                {acesso.nome}
+              </Link>
+            ))}
             <div className="agro-mobile-actions">
               <button type="button" onClick={abrirPesquisa}>
                 <svg
@@ -840,8 +617,6 @@ export default function Header() {
               </Link>
             </div>
           </nav>
-
-          {/* ACÇÕES PARA COMPUTADOR */}
 
           <div className="agro-header-actions">
             <button
@@ -871,8 +646,6 @@ export default function Header() {
           </div>
         </div>
       </header>
-
-      {/* PESQUISA GLOBAL */}
 
       <PesquisaGlobal
         aberto={pesquisaAberta}
