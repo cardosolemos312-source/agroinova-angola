@@ -34,6 +34,7 @@ export default function Header() {
     setMenuAberto(false);
   }
 
+
   function abrirMenu() {
     setMenuAberto((atual) => !atual);
   }
@@ -202,7 +203,7 @@ export default function Header() {
           transform: scaleX(1);
         }
 
-        .agro-header-actions {
+.agro-header-actions {
           grid-area: actions;
           display: flex;
           align-items: center;
@@ -375,7 +376,7 @@ export default function Header() {
             display: none;
           }
 
-          .agro-header-actions {
+.agro-header-actions {
             display: none;
           }
 
@@ -594,7 +595,6 @@ export default function Header() {
                 {acesso.nome}
               </Link>
             ))}
-
             <div className="agro-mobile-actions">
               <button type="button" onClick={abrirPesquisa}>
                 <svg
