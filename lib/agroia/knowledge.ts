@@ -16,6 +16,7 @@ export type EvidenciaAgroIA = {
   conteudo: string;
   fonte_id: string | null;
   ano_publicacao: number | null;
+  origem?: string;
 };
 
 function normalizarTexto(valor: string): string {
@@ -288,4 +289,221 @@ export async function listarCulturasAgroIA(): Promise<CulturaAgroIA[]> {
       nome_comum: nomePreferido?.nome ?? cultura.nome_cientifico,
     };
   });
+}
+
+function textoRegisto(registo: Record<string, unknown>): string {
+  const campos = Object.entries(registo)
+    .filter(([chave, valor]) =>
+      /nome|titulo|descricao|resumo|conteudo|valor|unidade|periodo|data|provincia|municipio|cultura|campanha|categoria|escala|natureza|fonte/i.test(chave)
+      && valor !== null
+      && typeof valor !== "object"
+    )
+    .map(([chave, valor]) => `${chave}: ${String(valor)}`)
+    .join("\n");
+
+  return campos.slice(0, 3500);
+}
+
+function pontuarRegisto(texto: string, termos: string[]): number {
+  const base = normalizarTexto(texto);
+  return termos.reduce((total, termo) =>
+    total + (base.includes(termo) ? (termo.length >= 6 ? 3 : 1) : 0), 0
+  );
+}
+
+export async function pesquisarConhecimentoTransversalAgroIA(
+  pergunta: string,
+): Promise<EvidenciaAgroIA[]> {
+  const supabase = obterSupabaseAdmin();
+
+  const termos = [...new Set(
+    normalizarTexto(pergunta)
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((termo) => termo.length >= 4)
+  )].slice(0, 7);
+
+  if (!termos.length) return [];
+
+  const evidencias: EvidenciaAgroIA[] = [];
+  
+  // Catálogo institucional dos módulos públicos da AGROINOVA ANGOLA.
+  const perguntaModulos = normalizarTexto(pergunta);
+
+  const modulosAgroINOVA = [
+    "Agricultura — /agricultura",
+    "AgroAcademia — /agroacademia",
+    "AGROIA — /agroia",
+    "Biblioteca — /biblioteca",
+    "Clima — /clima",
+    "Dados — /dados",
+    "Directório — /directorio",
+    "Florestas — /florestas",
+    "Floricultura — /floricultura",
+    "Investigação — /investigacao",
+    "Mapa — /mapa",
+    "Mercado — /mercado",
+    "Notícias — /noticias",
+    "Pecuária — /pecuaria",
+    "Pesca — /pesca",
+    "Províncias — /provincias",
+    "Solos — /solos",
+    "Tecnologias — /tecnologias",
+  ];
+
+  const nomesModulos = [
+    "agricultura", "agroacademia", "agroia", "biblioteca",
+    "clima", "dados", "directorio", "florestas", "floricultura",
+    "investigacao", "mapa", "mercado", "noticias", "pecuaria",
+    "pesca", "provincias", "solos", "tecnologias",
+  ];
+
+  const perguntaSobreModulos =
+    /modulos?|areas da plataforma|seccoes|funcionalidades|servicos da plataforma|o que tem a plataforma/.test(perguntaModulos) ||
+    nomesModulos.some((nome) => perguntaModulos.includes(nome));
+
+  if (perguntaSobreModulos) {
+    evidencias.push({
+      cultura_id: "",
+      nome_cientifico: "",
+      categoria: "Estrutura institucional",
+      titulo: "Módulos públicos da AGROINOVA ANGOLA",
+      conteudo: [
+        "A AGROINOVA ANGOLA possui os seguintes módulos públicos:",
+        ...modulosAgroINOVA,
+        "Os nomes correspondem às áreas identificadas na aplicação. As funcionalidades detalhadas devem ser confirmadas no conteúdo de cada módulo.",
+      ].join("\n"),
+      fonte_id: null,
+      ano_publicacao: 2026,
+      origem: "Estrutura do código da plataforma AGROINOVA ANGOLA",
+    });
+  }
+
+
+  // Notícias: apenas publicações aprovadas.
+  const filtroNoticias = termos
+    .map((termo) =>
+      `titulo.ilike.%${termo}%,resumo.ilike.%${termo}%,conteudo.ilike.%${termo}%`
+    )
+    .join(",");
+
+  const { data: noticias, error: erroNoticias } = await supabase
+    .from("agroinova_noticias")
+    .select("id,titulo,resumo,conteudo,categoria,fonte,fonte_url,autor,publicada_em")
+    .eq("estado", "publicada")
+    .or(filtroNoticias)
+    .order("publicada_em", { ascending: false })
+    .limit(12);
+
+  if (erroNoticias) throw erroNoticias;
+
+  for (const noticia of noticias ?? []) {
+    evidencias.push({
+      cultura_id: "",
+      nome_cientifico: "",
+      categoria: noticia.categoria ?? "Notícias",
+      titulo: noticia.titulo,
+      conteudo: [
+        noticia.resumo,
+        noticia.conteudo,
+        noticia.fonte ? `Fonte: ${noticia.fonte}` : "",
+        noticia.autor ? `Autor: ${noticia.autor}` : "",
+        noticia.publicada_em ? `Publicada em: ${noticia.publicada_em}` : "",
+        noticia.fonte_url ? `Endereço da fonte: ${noticia.fonte_url}` : "",
+      ].filter(Boolean).join("\n\n").slice(0, 5000),
+      fonte_id: null,
+      ano_publicacao: noticia.publicada_em
+        ? new Date(noticia.publicada_em).getFullYear()
+        : null,
+      origem: "Notícias publicadas da AGROINOVA",
+    });
+  }
+
+  // Indicadores e observações: somente registos publicados.
+  const [resultadoIndicadores, resultadoObservacoes] = await Promise.all([
+    supabase
+      .from("agro_indicadores")
+      .select("*")
+      .eq("estado", "publicado")
+      .limit(150),
+
+    supabase
+      .from("agro_observacoes")
+      .select("*")
+      .eq("estado", "publicado")
+      .order("periodo_fim", { ascending: false, nullsFirst: false })
+      .limit(300),
+  ]);
+
+  if (resultadoIndicadores.error) throw resultadoIndicadores.error;
+  if (resultadoObservacoes.error) throw resultadoObservacoes.error;
+
+  const indicadores = resultadoIndicadores.data ?? [];
+  const nomesIndicadores = new Map<string, string>();
+
+  for (const indicador of indicadores) {
+    nomesIndicadores.set(
+      String(indicador.id),
+      String(indicador.nome ?? indicador.titulo ?? "Indicador agropecuário")
+    );
+  }
+
+  const registos = [
+    ...indicadores.map((item) => ({
+      tipo: "Indicador publicado",
+      dados: item as Record<string, unknown>,
+    })),
+    ...(resultadoObservacoes.data ?? []).map((item) => ({
+      tipo: "Observação estatística publicada",
+      dados: item as Record<string, unknown>,
+    })),
+  ];
+
+  for (const registo of registos) {
+    const dados = registo.dados;
+    const indicadorId = String(dados.indicador_id ?? "");
+    const nomeIndicador = nomesIndicadores.get(indicadorId) ?? "";
+
+    const conteudo = [
+      nomeIndicador,
+      textoRegisto(dados),
+    ].filter(Boolean).join("\n");
+
+    const pontos = pontuarRegisto(conteudo, termos);
+    if (pontos < 1) continue;
+
+    evidencias.push({
+      cultura_id: "",
+      nome_cientifico: "",
+      categoria: registo.tipo,
+      titulo: nomeIndicador || registo.tipo,
+      conteudo,
+      fonte_id: null,
+      ano_publicacao: null,
+      origem: "Base de dados agropecuários da AGROINOVA",
+    });
+  }
+
+  // Créditos institucionais existentes no rodapé da plataforma.
+  const perguntaNormalizada = normalizarTexto(pergunta);
+  if (
+    /quem (desenvolveu|programou|criou|fez)|desenvolvedor|programador|autor da plataforma|criador da plataforma/.test(perguntaNormalizada)
+  ) {
+    evidencias.push({
+      cultura_id: "",
+      nome_cientifico: "",
+      categoria: "Identidade institucional",
+      titulo: "Créditos institucionais da AGROINOVA ANGOLA",
+      conteudo: "O rodapé institucional da plataforma identifica Cardoso Lemos como CEO e Desenvolvedor. Também identifica Daniel Chicuamanga como Desenvolvedor / Cyber Segurança. Estes são os créditos apresentados no rodapé; não permitem afirmar que uma única pessoa executou todo o desenvolvimento.",
+      fonte_id: null,
+      ano_publicacao: null,
+      origem: "Rodapé institucional da plataforma",
+    });
+  }
+
+  return evidencias
+    .sort((a, b) =>
+      pontuarRegisto(b.titulo + " " + b.conteudo, termos) -
+      pontuarRegisto(a.titulo + " " + a.conteudo, termos)
+    )
+    .slice(0, 18);
 }
