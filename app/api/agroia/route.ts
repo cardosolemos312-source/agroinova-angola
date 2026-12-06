@@ -5,6 +5,7 @@ import {
   resolverCulturaAgroIA,
   resolverCulturaNaDescricaoAgroIA,
   pesquisarConhecimentoAgroIA,
+  pesquisarConhecimentoTransversalAgroIA,
 } from "@/lib/agroia/knowledge";
 
 export const runtime = "nodejs";
@@ -121,6 +122,7 @@ async function gerarResposta(
     conteudo: string;
     fonte_id: string | null;
     ano_publicacao: number | null;
+    origem?: string;
   }>,
   historico: Mensagem[],
 ): Promise<string> {
@@ -140,6 +142,7 @@ async function gerarResposta(
     `Categoria: ${item.categoria ?? "Não classificada"}`,
     `Conteúdo: ${item.conteudo.slice(0, 1200)}`,
     item.ano_publicacao ? `Ano: ${item.ano_publicacao}` : "",
+    item.origem ? `Origem: ${item.origem}` : "",
     item.fonte_id ? `Identificador da fonte: ${item.fonte_id}` : "",
   ].filter(Boolean).join("\n")).join("\n\n");
 
@@ -185,8 +188,10 @@ Produz uma resposta completa, útil e directamente relacionada com a pergunta.
     { role: "user", content: pergunta },
   ];
 
+  const inicioMotor = Date.now();
+  console.info("[AGROIA TEMPO] MOTOR_INICIO", { modelo, evidencias: evidencias.length, caracteresContexto: contexto.length, caracteresPergunta: pergunta.length, mensagensHistorico: historico.length });
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timeout = setTimeout(() => { console.error("[AGROIA TEMPO] MOTOR_TIMEOUT", { decorridoMs: Date.now() - inicioMotor }); controller.abort(); }, TIMEOUT_MS);
 
   try {
     const resposta = await fetch(endpoint, {
@@ -202,7 +207,7 @@ Produz uma resposta completa, útil e directamente relacionada com a pergunta.
         options: {
           temperature: 0.2,
           num_ctx: 4096,
-          num_predict: 350,
+          num_predict: 180,
         },
         keep_alive: "5m",
       }),
@@ -210,6 +215,7 @@ Produz uma resposta completa, útil e directamente relacionada com a pergunta.
       cache: "no-store",
     });
 
+    console.info("[AGROIA TEMPO] MOTOR_HTTP", { estado: resposta.status, decorridoMs: Date.now() - inicioMotor });
     if (!resposta.ok) {
       const detalhe = await resposta.text();
       console.error("AGROIA MODELO:", resposta.status, detalhe.slice(0, 1000));
@@ -227,7 +233,11 @@ Produz uma resposta completa, útil e directamente relacionada com a pergunta.
       throw new Error("O modelo devolveu uma resposta vazia ou inválida.");
     }
 
+    console.info("[AGROIA TEMPO] MOTOR_CONCLUIDO", { decorridoMs: Date.now() - inicioMotor, caracteresResposta: texto.trim().length });
     return texto.trim();
+  } catch (error) {
+    console.error("[AGROIA TEMPO] MOTOR_FALHA", { decorridoMs: Date.now() - inicioMotor, erro: error instanceof Error ? error.message : String(error) });
+    throw error;
   } finally {
     clearTimeout(timeout);
   }
@@ -288,10 +298,13 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
+    const inicioResolucao = Date.now();
     const cultura = culturaIndicada
       ? await resolverCulturaAgroIA(culturaIndicada)
       : await resolverCulturaNaDescricaoAgroIA(descricao);
+    console.info("[AGROIA TEMPO] RESOLUCAO_CULTURA", { decorridoMs: Date.now() - inicioResolucao, encontrada: Boolean(cultura) });
 
+    const inicioConhecimento = Date.now();
     let evidencias: Awaited<ReturnType<typeof listarConhecimentoCulturaAgroIA>> = [];
 
     if (cultura) {
@@ -322,7 +335,22 @@ export async function POST(request: NextRequest) {
       evidencias = [...mapa.values()];
     }
 
-    const seleccionadas = evidencias
+    const tempoConhecimento = Date.now() - inicioConhecimento;
+    console.info("[AGROIA TEMPO] CONHECIMENTO_CULTURA", { decorridoMs: tempoConhecimento, evidencias: evidencias.length, pesquisasAlternativas: cultura && evidencias.length > 0 ? 0 : (cultura ? Math.min(termos.length, 8) : 0) });
+    const inicioTransversal = Date.now();
+    const transversais = await pesquisarConhecimentoTransversalAgroIA(descricao);
+    const tempoTransversal = Date.now() - inicioTransversal;
+    console.info("[AGROIA TEMPO] CONHECIMENTO_TRANSVERSAL", { decorridoMs: tempoTransversal, evidencias: transversais.length });
+
+    const mapaFinal = new Map<string, (typeof evidencias)[number]>();
+
+    for (const item of [...evidencias, ...transversais]) {
+      const chave = `${item.origem ?? "cultura"}:${item.titulo}`;
+      mapaFinal.set(chave, item);
+    }
+
+    evidencias = [...mapaFinal.values()];
+    const seleccionadas = [...mapaFinal.values()]
       .map((item) => ({
         item,
         pontos: pontuarEvidencia(item, normalizar(descricao), termos),
@@ -331,6 +359,47 @@ export async function POST(request: NextRequest) {
       .slice(0, 6)
       .map((resultado) => resultado.item);
 
+    // Respostas institucionais directas, sem depender do modelo.
+    const perguntaInstitucional = normalizar(descricao);
+
+    const evidenciaModulos = [...mapaFinal.values()].find(
+      (item) => item.titulo === "Módulos públicos da AGROINOVA ANGOLA"
+    );
+
+    const evidenciaEquipa = [...mapaFinal.values()].find(
+      (item) => item.titulo === "Créditos institucionais da AGROINOVA ANGOLA"
+    );
+
+    const perguntaSobreModulos =
+      /\b(modulos?|seccoes|funcionalidades)\b/.test(perguntaInstitucional) ||
+      /areas da plataforma|servicos da plataforma|o que (existe|tem|oferece) na plataforma/.test(perguntaInstitucional);
+
+    const perguntaSobreEquipa =
+      /quem (desenvolveu|programou|criou|fez)|desenvolvedor|programador|autor da plataforma|criador da plataforma/.test(perguntaInstitucional);
+
+    if (perguntaSobreModulos && evidenciaModulos) {
+      return NextResponse.json({
+        sucesso: true,
+        resposta: evidenciaModulos.conteudo,
+        cultura: null,
+        evidencias_utilizadas: 1,
+      }, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+
+    if (perguntaSobreEquipa && evidenciaEquipa) {
+      return NextResponse.json({
+        sucesso: true,
+        resposta: evidenciaEquipa.conteudo,
+        cultura: null,
+        evidencias_utilizadas: 1,
+      }, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    console.info("[AGROIA TEMPO] PRE_MODELO", { evidenciasRecuperadas: evidencias.length, evidenciasSeleccionadas: seleccionadas.length, caracteresPergunta: descricao.length, historico: historico.length });
+    const inicioModelo = Date.now();
     const resposta = await gerarResposta(
       descricao,
       cultura
