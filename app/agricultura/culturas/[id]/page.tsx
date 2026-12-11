@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { obterSupabaseAdmin } from "@/lib/supabase/admin";
@@ -13,6 +14,85 @@ type Campo = {
   valor: string | null;
 };
 
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = obterSupabaseAdmin();
+
+  const { data: cultura } = await supabase
+    .from("pesquisa_culturas")
+    .select("nome_cientifico, descricao, familia_botanica, categoria")
+    .eq("id", id)
+    .eq("estado", "publicado")
+    .maybeSingle();
+
+  if (!cultura) {
+    return {
+      title: "Catálogo mundial de culturas | AGROINOVA ANGOLA",
+      description: "Consulte informação científica sobre culturas agrícolas.",
+    };
+  }
+
+  const [{ data: nomes }, { data: imagens }] = await Promise.all([
+    supabase
+      .from("pesquisa_culturas_nomes")
+      .select("nome, principal")
+      .eq("cultura_id", id)
+      .order("principal", { ascending: false }),
+
+    supabase
+      .from("pesquisa_culturas_imagens")
+      .select("url_imagem, imagem_principal")
+      .eq("cultura_id", id)
+      .eq("estado", "publicado")
+      .order("imagem_principal", { ascending: false })
+      .order("ordem", { ascending: true }),
+  ]);
+
+  const nome = nomes?.find((item) => item.principal)?.nome
+    || cultura.nome_cientifico;
+
+  const titulo = `${nome} | Catálogo mundial de culturas`;
+
+  const descricao = [
+    "Catálogo mundial de culturas",
+    nome,
+    cultura.nome_cientifico,
+    cultura.familia_botanica
+      ? `Família: ${cultura.familia_botanica}`
+      : null,
+    cultura.categoria,
+    cultura.descricao
+      ? `Descrição geral: ${cultura.descricao.trim()}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+    .slice(0, 500);
+
+  const imagem =
+    imagens?.find((item) => item.imagem_principal)?.url_imagem
+    || imagens?.[0]?.url_imagem;
+
+  return {
+    title: titulo,
+    description: descricao,
+    openGraph: {
+      type: "article",
+      locale: "pt_AO",
+      siteName: "AGROINOVA ANGOLA",
+      title: titulo,
+      description: descricao,
+      images: imagem ? [{ url: imagem, alt: nome }] : [],
+    },
+    twitter: {
+      card: imagem ? "summary_large_image" : "summary",
+      title: titulo,
+      description: descricao,
+      images: imagem ? [imagem] : [],
+    },
+  };
+}
 export default async function CulturaMundialPage({ params }: Props) {
   const { id } = await params;
   const supabase = obterSupabaseAdmin();
