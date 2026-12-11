@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { obterSupabaseAdmin } from "@/lib/supabase/admin";
 import InteracoesSociais from "@/components/social/InteracoesSociais";
+import PartilharConteudo from "@/components/social/PartilharConteudo";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -653,6 +654,11 @@ export default async function CulturaMundialPage({ params }: Props) {
           )}
 
         <InteracoesSociais conteudoTipo="cultura" conteudoId={cultura.id} />
+        <PartilharConteudo
+          titulo={nomePrincipal}
+          texto={`Consulta a ficha técnica de ${nomePrincipal} (${cultura.nome_cientifico}) na AGROINOVA ANGOLA.`}
+          url={`/agricultura/culturas/${id}`}
+        />
 <div className="border-t border-slate-200 pt-6">
           <Link
             href="/agricultura"

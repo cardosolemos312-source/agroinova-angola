@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import PartilharConteudo from "@/components/social/PartilharConteudo";
 import { createClient } from "@/lib/supabase/client";
 
 type Produto = {
@@ -766,6 +767,13 @@ export default function MercadoPage() {
                         →
                       </span>
                     </Link>
+                  )}
+                  {!produto.demonstracao && (
+                    <PartilharConteudo
+                      titulo={produto.nome}
+                      texto={`Consulta este produto no Mercado da AGROINOVA ANGOLA.`}
+                      url={`/mercado/produto/${encodeURIComponent(produto.id)}`}
+                    />
                   )}
                 </div>
               </article>

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import InteracoesSociais from "@/components/social/InteracoesSociais";
+import PartilharConteudo from "@/components/social/PartilharConteudo";
 
 type Vendedor = {
   nome: string;
@@ -391,6 +392,11 @@ export default function DetalheProdutoPage() {
               </section>
             </div>
           <InteracoesSociais conteudoTipo="produto" conteudoId={produto.id} />
+          <PartilharConteudo
+            titulo={produto.nome}
+            texto={`Consulta este produto no Mercado da AGROINOVA ANGOLA.`}
+            url={`/mercado/produto/${encodeURIComponent(produto.id)}`}
+          />
 </article>
         ) : null}
       </div>

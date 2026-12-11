@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import PartilharConteudo from "@/components/social/PartilharConteudo";
 import { useMemo, useState } from "react";
 
 type Grupo =
@@ -551,6 +552,13 @@ export default function AgriculturaPage() {
                       Ver ficha técnica
                       <span className="ml-2">→</span>
                     </Link>
+                  )}
+                  {!cultura.modal && (
+                    <PartilharConteudo
+                      titulo={cultura.nome}
+                      texto={`Consulta a ficha técnica de ${cultura.nome} na AGROINOVA ANGOLA.`}
+                      url={`/agricultura/${cultura.slug}`}
+                    />
                   )}
                 </div>
               </article>
