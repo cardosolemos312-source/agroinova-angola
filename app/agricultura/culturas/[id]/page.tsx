@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { obterSupabaseAdmin } from "@/lib/supabase/admin";
+import InteracoesSociais from "@/components/social/InteracoesSociais";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -651,7 +652,8 @@ export default async function CulturaMundialPage({ params }: Props) {
             </section>
           )}
 
-        <div className="border-t border-slate-200 pt-6">
+        <InteracoesSociais conteudoTipo="cultura" conteudoId={cultura.id} />
+<div className="border-t border-slate-200 pt-6">
           <Link
             href="/agricultura"
             className="font-semibold text-green-800 hover:underline"

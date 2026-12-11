@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import InteracoesSociais from "@/components/social/InteracoesSociais";
 
 type Noticia = {
   id: string;
@@ -133,6 +134,8 @@ export default function NoticiasPage() {
   const [categoria, setCategoria] = useState("Todas");
   const [slide, setSlide] = useState(0);
   const [noticiaAberta, setNoticiaAberta] = useState<Noticia | null>(null);
+  const [mensagemPartilha, setMensagemPartilha] = useState("");
+  const [painelPartilhaAberto, setPainelPartilhaAberto] = useState(false);
 
   const carregarNoticias = useCallback(async () => {
     setACarregar(true);
@@ -197,27 +200,109 @@ export default function NoticiasPage() {
     void carregarNoticias();
   }, [carregarNoticias]);
 
-  const destaques = useMemo(() => noticias.slice(0, 5), [noticias]);
+  function abrirNoticia(noticia: Noticia) {
+    setNoticiaAberta(noticia);
+    setMensagemPartilha("");
+
+    const url = new URL(window.location.href);
+    url.searchParams.set("noticia", noticia.id);
+    window.history.replaceState({}, "", url.toString());
+  }
+
+  function fecharNoticia() {
+    setNoticiaAberta(null);
+    setMensagemPartilha("");
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete("noticia");
+    window.history.replaceState({}, "", url.toString());
+  }
 
   useEffect(() => {
-    if (destaques.length < 2) return;
+    if (aCarregar || !noticias.length) return;
 
-    const timer = window.setInterval(() => {
-      setSlide((atual) => (atual + 1) % destaques.length);
-    }, 6000);
+    const parametros = new URLSearchParams(window.location.search);
+    const id = parametros.get("noticia");
 
-    return () => window.clearInterval(timer);
-  }, [destaques.length]);
+    if (!id) return;
 
-  useEffect(() => {
-    setSlide(0);
-  }, [destaques.length]);
+    const encontrada = noticias.find((item) => item.id === id);
+
+    if (encontrada) {
+      setNoticiaAberta(encontrada);
+    }
+  }, [noticias, aCarregar]);
+
+  function obterLinkNoticia() {
+    if (!noticiaAberta) return window.location.href;
+
+    return `${window.location.origin}/noticias/${encodeURIComponent(noticiaAberta.id)}`;
+  }
+
+  async function copiarLinkNoticia() {
+    if (!noticiaAberta) return;
+
+    try {
+      await navigator.clipboard.writeText(obterLinkNoticia());
+      setMensagemPartilha("Ligação copiada com sucesso.");
+    } catch {
+      setMensagemPartilha("Não foi possível copiar a ligação automaticamente.");
+    }
+  }
+
+  function partilharRede(rede: string) {
+    if (!noticiaAberta) return;
+
+    const url = obterLinkNoticia();
+    const titulo = noticiaAberta.title;
+    const texto = `${titulo}\n${noticiaAberta.summary}\n${url}`;
+
+    const destinos: Record<string, string> = {
+      whatsapp: `https://wa.me/?text=${encodeURIComponent(texto)}`,
+      facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
+      telegram: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(titulo)}`,
+      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
+      x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(titulo)}&url=${encodeURIComponent(url)}`,
+      email: `mailto:?subject=${encodeURIComponent(titulo)}&body=${encodeURIComponent(texto)}`
+    };
+
+    const destino = destinos[rede];
+
+    if (destino) {
+      window.open(destino, "_blank", "noopener,noreferrer");
+    }
+  }
+
+  async function partilharNativamente() {
+    if (!noticiaAberta) return;
+
+    const url = obterLinkNoticia();
+
+    if (!navigator.share) {
+      setMensagemPartilha(
+        "A partilha nativa não está disponível neste navegador. Escolhe uma das redes apresentadas."
+      );
+      return;
+    }
+
+    try {
+      await navigator.share({
+        title: noticiaAberta.title,
+        text: noticiaAberta.title,
+        url
+      });
+    } catch (erro) {
+      if (erro instanceof Error && erro.name !== "AbortError") {
+        setMensagemPartilha("Não foi possível abrir a partilha do dispositivo.");
+      }
+    }
+  }
 
   useEffect(() => {
     if (!noticiaAberta) return;
 
     const fecharComEscape = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape") setNoticiaAberta(null);
+      if (evento.key === "Escape") fecharNoticia();
     };
 
     window.addEventListener("keydown", fecharComEscape);
@@ -225,6 +310,11 @@ export default function NoticiasPage() {
     return () => window.removeEventListener("keydown", fecharComEscape);
   }, [noticiaAberta]);
 
+  const destaques = useMemo(() => noticias.slice(0, 5), [noticias]);
+
+  useEffect(() => {
+    setSlide(0);
+  }, [destaques.length]);
   const filtradas = useMemo(() => {
     const termo = pesquisa.trim().toLocaleLowerCase("pt-PT");
 
@@ -374,7 +464,7 @@ export default function NoticiasPage() {
 
               <button
                 type="button"
-                onClick={() => setNoticiaAberta(destaque)}
+                onClick={() => abrirNoticia(destaque)}
                 className="mt-7 rounded-xl bg-green-400 px-6 py-3.5 text-sm font-extrabold text-green-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-green-300"
               >
                 Ler notícia completa →
@@ -518,7 +608,7 @@ export default function NoticiasPage() {
               >
                 <button
                   type="button"
-                  onClick={() => setNoticiaAberta(noticia)}
+                  onClick={() => abrirNoticia(noticia)}
                   aria-label={`Ler ${noticia.title}`}
                   className="noticias-imagem relative block aspect-[16/10] w-full overflow-hidden text-left"
                 >
@@ -573,7 +663,7 @@ export default function NoticiasPage() {
 
                     <button
                       type="button"
-                      onClick={() => setNoticiaAberta(noticia)}
+                      onClick={() => abrirNoticia(noticia)}
                       className="shrink-0 rounded-lg bg-green-800 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-green-900"
                     >
                       Ler notícia →
@@ -591,7 +681,7 @@ export default function NoticiasPage() {
         <div
           className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-5"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setNoticiaAberta(null);
+            if (e.target === e.currentTarget) fecharNoticia();
           }}
         >
           <article
@@ -607,7 +697,7 @@ export default function NoticiasPage() {
 
               <button
                 type="button"
-                onClick={() => setNoticiaAberta(null)}
+                onClick={fecharNoticia}
                 aria-label="Fechar notícia"
                 className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-xl font-bold text-slate-700 hover:bg-green-100 hover:text-green-900"
               >
@@ -674,8 +764,85 @@ export default function NoticiasPage() {
                   </a>
                 )}
               </div>
+
+              <div className="relative mt-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPainelPartilhaAberto((aberto) => !aberto);
+                    setMensagemPartilha("");
+                  }}
+                  aria-expanded={painelPartilhaAberto}
+                  className="rounded-xl bg-green-800 px-6 py-3 text-sm font-extrabold text-white transition hover:bg-green-900"
+                >
+                  Partilhar
+                </button>
+
+                {painelPartilhaAberto && (
+                  <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h3 className="mb-4 text-sm font-bold text-slate-900">
+                      Partilhar esta notícia
+                    </h3>
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <button type="button" onClick={() => partilharRede("whatsapp")}
+                        className="rounded-xl bg-green-600 px-3 py-3 text-sm font-bold text-white hover:bg-green-700">
+                        WhatsApp
+                      </button>
+
+                      <button type="button" onClick={() => partilharRede("facebook")}
+                        className="rounded-xl bg-blue-700 px-3 py-3 text-sm font-bold text-white hover:bg-blue-800">
+                        Facebook
+                      </button>
+
+                      <button type="button" onClick={() => partilharRede("telegram")}
+                        className="rounded-xl bg-sky-500 px-3 py-3 text-sm font-bold text-white hover:bg-sky-600">
+                        Telegram
+                      </button>
+
+                      <button type="button" onClick={() => partilharRede("linkedin")}
+                        className="rounded-xl bg-sky-800 px-3 py-3 text-sm font-bold text-white hover:bg-sky-900">
+                        LinkedIn
+                      </button>
+
+                      <button type="button" onClick={() => partilharRede("x")}
+                        className="rounded-xl bg-slate-900 px-3 py-3 text-sm font-bold text-white hover:bg-black">
+                        X
+                      </button>
+
+                      <button type="button" onClick={() => partilharRede("email")}
+                        className="rounded-xl border border-slate-300 px-3 py-3 text-sm font-bold text-slate-800 hover:bg-slate-50">
+                        E-mail
+                      </button>
+
+                      <button type="button" onClick={() => void copiarLinkNoticia()}
+                        className="rounded-xl border border-green-700 px-3 py-3 text-sm font-bold text-green-900 hover:bg-green-50">
+                        Copiar ligação
+                      </button>
+
+                      <button type="button" onClick={() => void partilharNativamente()}
+                        className="rounded-xl border border-slate-300 px-3 py-3 text-sm font-bold text-slate-800 hover:bg-slate-50">
+                        Mais aplicações
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {mensagemPartilha && (
+                <p className="mt-3 text-sm text-slate-600" role="status">
+                  {mensagemPartilha}
+                </p>
+              )}
             </div>
-          </article>
+          {noticiaAberta.id.startsWith("agroinova-") &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noticiaAberta.id.slice(10)) && (
+    <InteracoesSociais
+      conteudoTipo="noticia"
+      conteudoId={noticiaAberta.id.slice(10)}
+    />
+  )}
+</article>
         </div>
       )}
     </main>
