@@ -47,6 +47,7 @@ export default function InteracoesSociais({
   const [utilizadorId, setUtilizadorId] = useState<string | null>(null);
   const [interacoes, setInteracoes] = useState<Interacao[]>([]);
   const [comentarios, setComentarios] = useState<Comentario[]>([]);
+  const [nomesUtilizadores, setNomesUtilizadores] = useState<Record<string, string>>({});
   const [avaliacoes, setAvaliacoes] = useState(0);
   const [media, setMedia] = useState(0);
   const [minhaAvaliacao, setMinhaAvaliacao] = useState(0);
@@ -93,6 +94,23 @@ export default function InteracoesSociais({
         : [];
 
     setComentarios(listaComentarios);
+
+    const idsUtilizadores = [...new Set(listaComentarios.map((item) => item.utilizador_id))];
+
+    if (idsUtilizadores.length > 0) {
+      const { data: perfis, error: erroPerfis } = await supabase
+        .from("agro_perfis")
+        .select("utilizador_id, nome")
+        .in("utilizador_id", idsUtilizadores);
+
+      if (!erroPerfis && perfis) {
+        setNomesUtilizadores(
+          Object.fromEntries(perfis.map((perfil) => [perfil.utilizador_id, perfil.nome]))
+        );
+      }
+    } else {
+      setNomesUtilizadores({});
+    }
 
     let reacoesComentarios: Interacao[] = [];
 
@@ -464,7 +482,7 @@ export default function InteracoesSociais({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-slate-800">
-                      Membro AGROINOVA
+                      {nomesUtilizadores[comentario.utilizador_id] || "Membro AGROINOVA"}
                     </span>
                     <time className="text-xs text-slate-500">
                       {formatarData(comentario.criado_em)}
@@ -497,7 +515,7 @@ export default function InteracoesSociais({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-semibold text-slate-700">
-                          Membro AGROINOVA
+                          {nomesUtilizadores[comentario.utilizador_id] || "Membro AGROINOVA"}
                         </p>
                         <time className="text-xs text-slate-400">
                           {formatarData(resposta.criado_em)}

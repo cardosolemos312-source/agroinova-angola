@@ -12,6 +12,7 @@ export default function EntrarComunidadePage() {
   const router = useRouter();
 
   const [modo, setModo] = useState<Modo>("entrar");
+  const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mensagem, setMensagem] = useState("");
@@ -42,6 +43,16 @@ export default function EntrarComunidadePage() {
     setErro("");
     setMensagem("");
 
+    if (modo === "registar" && nome.trim().length < 2) {
+      setErro("O nome deve ter pelo menos 2 caracteres.");
+      return;
+    }
+
+    if (modo === "registar" && nome.trim().length > 80) {
+      setErro("O nome não pode ultrapassar 80 caracteres.");
+      return;
+    }
+
     if (password.length < 8) {
       setErro("A palavra-passe deve ter pelo menos 8 caracteres.");
       return;
@@ -56,6 +67,7 @@ export default function EntrarComunidadePage() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: { data: { nome: nome.trim() } },
         });
 
         if (error) throw error;
@@ -160,6 +172,25 @@ export default function EntrarComunidadePage() {
           </div>
 
           <form onSubmit={submeter} className="mt-6 space-y-4">
+            {modo === "registar" && (
+              <div>
+                <label htmlFor="nome-comunidade" className="mb-1 block text-sm font-medium text-slate-700">
+                  Nome
+                </label>
+                <input
+                  id="nome-comunidade"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  autoComplete="name"
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
+                  placeholder="O teu nome"
+                />
+              </div>
+            )}
             <div>
               <label
                 htmlFor="email-comunidade"
