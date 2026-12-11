@@ -70,9 +70,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .join(" · ")
     .slice(0, 500);
 
-  const imagem =
-    imagens?.find((item) => item.imagem_principal)?.url_imagem
-    || imagens?.[0]?.url_imagem;
+  const imagem = id === "71e3b316-947b-494f-8b2e-971bdfbce506"
+    ? "/imagens/partilha-cebola.webp"
+    : imagens?.find((item) => item.imagem_principal)?.url_imagem
+      || imagens?.[0]?.url_imagem;
 
   return {
     title: titulo,
