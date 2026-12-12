@@ -25,9 +25,35 @@ const acessos = [
   { nome: "Mercado", rota: "/mercado" },
 ];
 
+const idiomas = [
+  { codigo: "pt", nome: "Português (PT)" },
+  { codigo: "en", nome: "English (EN)" },
+  { codigo: "umbundu", nome: "Umbundu" },
+  { codigo: "kimbundu", nome: "Kimbundu" },
+  { codigo: "kikongo", nome: "Kikongo" },
+  { codigo: "cokwe", nome: "Cokwe" },
+  { codigo: "nhaneka", nome: "Nhaneka" },
+  { codigo: "nganguela", nome: "Nganguela" },
+  { codigo: "kwanyama", nome: "Kwanyama" },
+  { codigo: "fiote", nome: "Fiote" },
+  { codigo: "luvale", nome: "Luvale" },
+];
 export default function Header() {
   const [menuAberto, setMenuAberto] = useState(false);
   const [pesquisaAberta, setPesquisaAberta] = useState(false);
+  const [idioma, setIdioma] = useState("pt");
+
+  useEffect(() => {
+    const idiomaGuardado = localStorage.getItem("agroinova-idioma");
+    if (idiomas.some((item) => item.codigo === idiomaGuardado)) {
+      setIdioma(idiomaGuardado!);
+    }
+  }, []);
+
+  function alterarIdioma(novoIdioma: string) {
+    setIdioma(novoIdioma);
+    localStorage.setItem("agroinova-idioma", novoIdioma);
+  }
   const headerRef = useRef<HTMLElement | null>(null);
 
   function fecharMenu() {
@@ -260,6 +286,43 @@ export default function Header() {
           background: #86efac;
         }
 
+        .agro-login-button {
+          min-height: 42px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0 13px;
+          border: 1px solid rgba(255,255,255,.5);
+          border-radius: 24px;
+          background: transparent;
+          color: #ffffff !important;
+          font-size: 12px;
+          font-weight: 600;
+          text-decoration: none;
+          white-space: nowrap;
+          transition: background .2s ease;
+        }
+
+        .agro-login-button:hover {
+          background: #174b34;
+        }
+
+        .agro-language-select {
+          min-height: 40px;
+          max-width: 145px;
+          padding: 0 9px;
+          border: 1px solid rgba(255,255,255,.4);
+          border-radius: 20px;
+          background: #174b34;
+          color: #ffffff;
+          font-size: 12px;
+          cursor: pointer;
+        }
+
+        .agro-language-select option {
+          background: #ffffff;
+          color: #17221b;
+        }
         .agro-mobile-toggle,
         .agro-mobile-actions {
           display: none;
@@ -612,6 +675,26 @@ export default function Header() {
                 Pesquisar
               </button>
 
+              <Link
+                href="/comunidade/entrar"
+                className="agro-mobile-login"
+                onClick={fecharMenu}
+              >
+                Iniciar sessão
+              </Link>
+
+              <select
+                aria-label="Seleccionar idioma"
+                value={idioma}
+                onChange={(e) => alterarIdioma(e.target.value)}
+                className="agro-language-select"
+              >
+                {idiomas.map((item) => (
+                  <option key={item.codigo} value={item.codigo}>
+                    {item.nome}
+                  </option>
+                ))}
+              </select>
               <Link href="/agroia" onClick={fecharMenu}>
                 AGROIA
               </Link>
@@ -640,6 +723,22 @@ export default function Header() {
               Pesquisar
             </button>
 
+            <Link href="/comunidade/entrar" className="agro-login-button">
+              Iniciar sessão
+            </Link>
+
+            <select
+              aria-label="Seleccionar idioma"
+              value={idioma}
+              onChange={(e) => alterarIdioma(e.target.value)}
+              className="agro-language-select"
+            >
+              {idiomas.map((item) => (
+                <option key={item.codigo} value={item.codigo}>
+                  {item.nome}
+                </option>
+              ))}
+            </select>
             <Link href="/agroia" className="agro-ai-button">
               AGROIA <span aria-hidden="true">↗</span>
             </Link>

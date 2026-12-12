@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { obterSupabaseAdmin } from "@/lib/supabase/admin";
 import InteracoesSociais from "@/components/social/InteracoesSociais";
 import PartilharConteudo from "@/components/social/PartilharConteudo";
+import ConteudoRecolhivel from "@/components/ui/ConteudoRecolhivel";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -335,6 +336,7 @@ export default async function CulturaMundialPage({ params }: Props) {
   </div>
 </header>
 
+      <ConteudoRecolhivel>
       <div className="mx-auto max-w-6xl space-y-8 px-5 py-10 md:px-8">
         {imagemPrincipal && (
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -734,7 +736,6 @@ export default async function CulturaMundialPage({ params }: Props) {
             </section>
           )}
 
-        <InteracoesSociais conteudoTipo="cultura" conteudoId={cultura.id} />
         <PartilharConteudo
           titulo={nomePrincipal}
           texto={`Consulta a ficha técnica de ${nomePrincipal} (${cultura.nome_cientifico}) na AGROINOVA ANGOLA.`}
@@ -748,6 +749,10 @@ export default async function CulturaMundialPage({ params }: Props) {
             ← Voltar à área de agricultura
           </Link>
         </div>
+      </div>
+      </ConteudoRecolhivel>
+      <div className="mx-auto max-w-6xl px-5 pb-10 md:px-8">
+        <InteracoesSociais conteudoTipo="cultura" conteudoId={cultura.id} />
       </div>
     </main>
   );

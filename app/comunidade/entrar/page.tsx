@@ -256,6 +256,17 @@ export default function EntrarComunidadePage() {
                   : "Criar conta"}
             </button>
           </form>
+
+          {modo === "entrar" && (
+            <div className="mt-4 text-center">
+              <Link
+                href="/comunidade/recuperar"
+                className="text-sm font-semibold text-green-800 hover:underline"
+              >
+                Esqueceu-se da palavra-passe? Recuperar conta
+              </Link>
+            </div>
+          )}
         </section>
       </div>
     </main>
