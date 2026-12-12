@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import PesquisaGlobal from "@/components/PesquisaGlobal";
+import { createClient } from "@/lib/supabase/client";
 
 const acessos = [
   { nome: "Início", rota: "/" },
@@ -42,6 +43,40 @@ export default function Header() {
   const [menuAberto, setMenuAberto] = useState(false);
   const [pesquisaAberta, setPesquisaAberta] = useState(false);
   const [idioma, setIdioma] = useState("pt");
+  const [utilizadorAutenticado, setUtilizadorAutenticado] = useState(false);
+
+  useEffect(() => {
+    const supabase = createClient();
+    let activo = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (activo) setUtilizadorAutenticado(!!data.session);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_evento, session) => {
+        setUtilizadorAutenticado(!!session);
+      }
+    );
+
+    return () => {
+      activo = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  async function terminarSessao() {
+    const supabase = createClient();
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      console.error("Erro ao terminar sessão:", error.message);
+      return;
+    }
+
+    setUtilizadorAutenticado(false);
+    fecharMenu();
+  }
 
   useEffect(() => {
     const idiomaGuardado = localStorage.getItem("agroinova-idioma");
@@ -675,13 +710,15 @@ export default function Header() {
                 Pesquisar
               </button>
 
-              <Link
-                href="/comunidade/entrar"
-                className="agro-mobile-login"
-                onClick={fecharMenu}
-              >
-                Iniciar sessão
-              </Link>
+              {utilizadorAutenticado ? (
+                <button type="button" className="agro-mobile-login" onClick={terminarSessao}>
+                  Sair
+                </button>
+              ) : (
+                <Link href="/comunidade/entrar" className="agro-mobile-login" onClick={fecharMenu}>
+                  Iniciar sessão
+                </Link>
+              )}
 
               <select
                 aria-label="Seleccionar idioma"
@@ -723,9 +760,15 @@ export default function Header() {
               Pesquisar
             </button>
 
-            <Link href="/comunidade/entrar" className="agro-login-button">
-              Iniciar sessão
-            </Link>
+            {utilizadorAutenticado ? (
+              <button type="button" className="agro-login-button" onClick={terminarSessao}>
+                Sair
+              </button>
+            ) : (
+              <Link href="/comunidade/entrar" className="agro-login-button">
+                Iniciar sessão
+              </Link>
+            )}
 
             <select
               aria-label="Seleccionar idioma"

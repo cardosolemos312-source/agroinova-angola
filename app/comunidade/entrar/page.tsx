@@ -72,6 +72,14 @@ export default function EntrarComunidadePage() {
 
         if (error) throw error;
 
+        if (!data.user) {
+          throw new Error("O Supabase não devolveu os dados da conta. Tenta novamente.");
+        }
+
+        if (data.user.identities?.length === 0) {
+          throw new Error("Este email já está registado. Inicia sessão ou recupera a palavra-passe.");
+        }
+
         if (data.session) {
           setMensagem("Conta criada com sucesso. A regressar à publicação...");
           router.replace(destinoAposAutenticacao());
