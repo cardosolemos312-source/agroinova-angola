@@ -56,6 +56,9 @@ export default function InteracoesSociais({
   const [carregando, setCarregando] = useState(true);
   const [aEnviar, setAEnviar] = useState(false);
   const [mensagem, setMensagem] = useState("");
+  const [comentarioEmEdicao, setComentarioEmEdicao] = useState<string | null>(null);
+  const [textoEdicao, setTextoEdicao] = useState("");
+  const [aGuardarEdicao, setAGuardarEdicao] = useState(false);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -332,6 +335,97 @@ export default function InteracoesSociais({
     await carregar();
   }
 
+  async function guardarEdicao(comentarioId: string) {
+    const textoLimpo = textoEdicao.trim();
+
+    if (!textoLimpo || textoLimpo.length > 3000) {
+      setMensagem("O comentário deve ter entre 1 e 3000 caracteres.");
+      return;
+    }
+
+    if (!utilizadorId) {
+      pedirAutenticacao();
+      return;
+    }
+
+    setAGuardarEdicao(true);
+    setMensagem("");
+
+    const { data, error } = await supabase
+      .from("agro_comentarios")
+      .update({ texto: textoLimpo })
+      .eq("id", comentarioId)
+      .eq("utilizador_id", utilizadorId)
+      .select("id")
+      .maybeSingle();
+
+    setAGuardarEdicao(false);
+
+    if (error || !data) {
+      setMensagem("Não foi possível editar o comentário.");
+      return;
+    }
+
+    setComentarios((anteriores) =>
+      anteriores.map((item) =>
+        item.id === comentarioId ? { ...item, texto: textoLimpo } : item
+      )
+    );
+
+    setComentarioEmEdicao(null);
+    setTextoEdicao("");
+    setMensagem("Comentário actualizado com sucesso.");
+  }
+
+  async function eliminarComentario(comentarioId: string) {
+    if (!utilizadorId) {
+      pedirAutenticacao();
+      return;
+    }
+
+    if (!window.confirm("Tens a certeza de que pretendes eliminar este comentário?")) {
+      return;
+    }
+
+    setMensagem("");
+
+    const { data, error } = await supabase
+      .from("agro_comentarios")
+      .delete()
+      .eq("id", comentarioId)
+      .eq("utilizador_id", utilizadorId)
+      .select("id")
+      .maybeSingle();
+
+    if (error || !data) {
+      setMensagem(
+        "Não foi possível eliminar. Verifica se existem respostas associadas."
+      );
+      return;
+    }
+
+    setComentarios((anteriores) =>
+      anteriores.filter((item) => item.id !== comentarioId)
+    );
+
+    setInteracoes((anteriores) =>
+      anteriores.filter(
+        (item) =>
+          !(item.conteudo_tipo === "comentario" && item.conteudo_id === comentarioId)
+      )
+    );
+
+    if (respostaPara === comentarioId) {
+      setRespostaPara(null);
+    }
+
+    if (comentarioEmEdicao === comentarioId) {
+      setComentarioEmEdicao(null);
+      setTextoEdicao("");
+    }
+
+    setMensagem("Comentário eliminado com sucesso.");
+  }
   async function avaliar(classificacao: number) {
     setMensagem("");
 
@@ -489,9 +583,65 @@ export default function InteracoesSociais({
                     </time>
                   </div>
 
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                    {comentario.texto}
-                  </p>
+                  {comentarioEmEdicao === comentario.id ? (
+                    <div className="mt-3 space-y-2">
+                      <textarea
+                        value={textoEdicao}
+                        onChange={(evento) => setTextoEdicao(evento.target.value)}
+                        maxLength={3000}
+                        rows={3}
+                        className="w-full rounded-lg border border-slate-300 p-3 text-sm"
+                      />
+                      <div className="flex gap-3">
+                        <button
+                          type="button"
+                          disabled={aGuardarEdicao}
+                          onClick={() => void guardarEdicao(comentario.id)}
+                          className="text-xs font-semibold text-green-800 hover:underline disabled:opacity-50"
+                        >
+                          {aGuardarEdicao ? "A guardar..." : "Guardar"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setComentarioEmEdicao(null);
+                            setTextoEdicao("");
+                          }}
+                          className="text-xs text-slate-500 hover:underline"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                        {comentario.texto}
+                      </p>
+                      {utilizadorId === comentario.utilizador_id && (
+                        <div className="mt-2 flex gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setComentarioEmEdicao(comentario.id);
+                              setTextoEdicao(comentario.texto);
+                              setMensagem("");
+                            }}
+                            className="text-xs font-semibold text-green-800 hover:underline"
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void eliminarComentario(comentario.id)}
+                            className="text-xs font-semibold text-red-600 hover:underline"
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
 
                   {renderizarReacoes("comentario", comentario.id)}
 
@@ -515,16 +665,72 @@ export default function InteracoesSociais({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-semibold text-slate-700">
-                          {nomesUtilizadores[comentario.utilizador_id] || "Membro AGROINOVA"}
+                          {nomesUtilizadores[resposta.utilizador_id] || "Membro AGROINOVA"}
                         </p>
                         <time className="text-xs text-slate-400">
                           {formatarData(resposta.criado_em)}
                         </time>
                       </div>
 
-                      <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                        {resposta.texto}
-                      </p>
+                      {comentarioEmEdicao === resposta.id ? (
+                        <div className="mt-2 space-y-2">
+                          <textarea
+                            value={textoEdicao}
+                            onChange={(evento) => setTextoEdicao(evento.target.value)}
+                            maxLength={3000}
+                            rows={3}
+                            className="w-full rounded-lg border border-slate-300 p-3 text-sm"
+                          />
+                          <div className="flex gap-3">
+                            <button
+                              type="button"
+                              disabled={aGuardarEdicao}
+                              onClick={() => void guardarEdicao(resposta.id)}
+                              className="text-xs font-semibold text-green-800 hover:underline disabled:opacity-50"
+                            >
+                              {aGuardarEdicao ? "A guardar..." : "Guardar"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setComentarioEmEdicao(null);
+                                setTextoEdicao("");
+                              }}
+                              className="text-xs text-slate-500 hover:underline"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                            {resposta.texto}
+                          </p>
+                          {utilizadorId === resposta.utilizador_id && (
+                            <div className="mt-2 flex gap-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setComentarioEmEdicao(resposta.id);
+                                  setTextoEdicao(resposta.texto);
+                                  setMensagem("");
+                                }}
+                                className="text-xs font-semibold text-green-800 hover:underline"
+                              >
+                                Editar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void eliminarComentario(resposta.id)}
+                                className="text-xs font-semibold text-red-600 hover:underline"
+                              >
+                                Eliminar
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
 
                       {renderizarReacoes("comentario", resposta.id)}
                     </div>
