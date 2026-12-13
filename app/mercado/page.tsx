@@ -6,6 +6,13 @@ import Link from "next/link";
 import PartilharConteudo from "@/components/social/PartilharConteudo";
 import { createClient } from "@/lib/supabase/client";
 
+type ItemCarrinho = {
+  id: string;
+  nome: string;
+  preco: number;
+  unidade: string;
+  quantidade: number;
+};
 type Produto = {
   id: string;
   nome: string;
@@ -208,6 +215,81 @@ export default function MercadoPage() {
   const [consultaConcluida, setConsultaConcluida] = useState(false);
 
   const [perfilVendedorAtivo, setPerfilVendedorAtivo] = useState(false);
+  const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
+  const [carrinhoCarregado, setCarrinhoCarregado] = useState(false);
+
+  useEffect(() => {
+    try {
+      const guardado = localStorage.getItem("agroinova-mercado-carrinho");
+      if (guardado) {
+        const itens: unknown = JSON.parse(guardado);
+        if (Array.isArray(itens)) {
+          setCarrinho(itens.filter((item): item is ItemCarrinho =>
+            item &&
+            typeof item.id === "string" &&
+            typeof item.nome === "string" &&
+            typeof item.preco === "number" &&
+            Number.isFinite(item.preco) &&
+            typeof item.unidade === "string" &&
+            Number.isInteger(item.quantidade) &&
+            item.quantidade > 0
+          ));
+        }
+      }
+    } catch {
+      localStorage.removeItem("agroinova-mercado-carrinho");
+    } finally {
+      setCarrinhoCarregado(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (carrinhoCarregado) {
+      localStorage.setItem(
+        "agroinova-mercado-carrinho",
+        JSON.stringify(carrinho),
+      );
+    }
+  }, [carrinho, carrinhoCarregado]);
+
+  function adicionarAoCarrinho(produto: Produto) {
+    const preco = produto.preco;
+
+    if (
+      produto.demonstracao ||
+      preco === null ||
+      !Number.isFinite(preco) ||
+      produto.negociavel
+    ) return;
+
+    setCarrinho((actual) => {
+      const existente = actual.find((item) => item.id === produto.id);
+
+      if (existente) {
+        return actual.map((item) =>
+          item.id === produto.id
+            ? { ...item, quantidade: item.quantidade + 1 }
+            : item
+        );
+      }
+
+      return [
+        ...actual,
+        {
+          id: produto.id,
+          nome: produto.nome,
+          preco,
+          unidade: produto.unidade,
+          quantidade: 1,
+        },
+      ];
+    });
+  }
+
+  const totalArtigosCarrinho = carrinho.reduce(
+    (total, item) => total + item.quantidade,
+    0,
+  );
   const [aVerificarVendedor, setAVerificarVendedor] = useState(true);
 
   useEffect(() => {
@@ -424,6 +506,13 @@ export default function MercadoPage() {
                   <span className="ml-2" aria-hidden="true">
                     →
                   </span>
+                </Link>
+
+                <Link
+                  href="/mercado/checkout"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-lime-200 bg-lime-300 px-6 py-3 font-bold text-green-950 transition hover:bg-lime-200"
+                >
+                  Carrinho ({totalArtigosCarrinho})
                 </Link>
 
                 <a
@@ -753,6 +842,26 @@ export default function MercadoPage() {
                     )}
                   </div>
 
+                  {!produto.demonstracao &&
+                    produto.preco !== null &&
+                    !produto.negociavel && (
+                      <div className="mt-3 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => adicionarAoCarrinho(produto)}
+                          className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-green-700 bg-green-50 px-3 py-3 text-sm font-bold text-green-800 transition hover:bg-green-100"
+                        >
+                          Adicionar ao carrinho
+                        </button>
+
+                        <Link
+                          href="/mercado/checkout"
+                          className="flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-800"
+                        >
+                          Carrinho ({totalArtigosCarrinho})
+                        </Link>
+                      </div>
+                    )}
                   {produto.demonstracao ? (
                     <p className="mt-4 block w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-900">
                       Anúncio de demonstração

@@ -1,0 +1,496 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+
+type ItemCarrinho = {
+  id: string;
+  nome: string;
+  preco: number;
+  unidade: string;
+  quantidade: number;
+};
+
+type DadosEntrega = {
+  destinatario: string;
+  telefone_entrega: string;
+  provincia_entrega: string;
+  municipio_entrega: string;
+  endereco_entrega: string;
+  instrucoes_entrega: string;
+};
+
+const CHAVE_CARRINHO = "agroinova-mercado-carrinho";
+
+const dadosIniciais: DadosEntrega = {
+  destinatario: "",
+  telefone_entrega: "",
+  provincia_entrega: "",
+  municipio_entrega: "",
+  endereco_entrega: "",
+  instrucoes_entrega: "",
+};
+
+function formatarPreco(valor: number) {
+  return new Intl.NumberFormat("pt-AO", {
+    style: "currency",
+    currency: "AOA",
+    maximumFractionDigits: 2,
+  }).format(valor);
+}
+
+export default function CheckoutPage() {
+  const router = useRouter();
+
+  const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
+  const [carregado, setCarregado] = useState(false);
+  const [dados, setDados] = useState<DadosEntrega>(dadosIniciais);
+  const [erro, setErro] = useState("");
+  const [sucesso, setSucesso] = useState("");
+  const [aSubmeter, setASubmeter] = useState(false);
+
+  useEffect(() => {
+    try {
+      const guardado = localStorage.getItem(CHAVE_CARRINHO);
+
+      if (guardado) {
+        const itens: unknown = JSON.parse(guardado);
+
+        if (Array.isArray(itens)) {
+          const validos = itens.filter((item): item is ItemCarrinho =>
+            item !== null &&
+            typeof item === "object" &&
+            typeof item.id === "string" &&
+            typeof item.nome === "string" &&
+            typeof item.preco === "number" &&
+            Number.isFinite(item.preco) &&
+            typeof item.unidade === "string" &&
+            Number.isInteger(item.quantidade) &&
+            item.quantidade > 0
+          );
+
+          setCarrinho(validos);
+        }
+      }
+    } catch {
+      localStorage.removeItem(CHAVE_CARRINHO);
+      setErro("Não foi possível ler o carrinho guardado. Adiciona novamente os produtos.");
+    } finally {
+      setCarregado(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (carregado) {
+      localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(carrinho));
+    }
+  }, [carrinho, carregado]);
+
+  function actualizarCampo(campo: keyof DadosEntrega, valor: string) {
+    setDados((actual) => ({ ...actual, [campo]: valor }));
+  }
+
+  function alterarQuantidade(id: string, quantidade: number) {
+    if (!Number.isInteger(quantidade) || quantidade < 1) return;
+
+    setCarrinho((actual) =>
+      actual.map((item) =>
+        item.id === id ? { ...item, quantidade } : item
+      )
+    );
+  }
+
+  function removerProduto(id: string) {
+    setCarrinho((actual) => actual.filter((item) => item.id !== id));
+  }
+
+  const subtotalIndicativo = carrinho.reduce(
+    (total, item) => total + item.preco * item.quantidade,
+    0
+  );
+
+  const totalArtigos = carrinho.reduce(
+    (total, item) => total + item.quantidade,
+    0
+  );
+
+  async function submeterCheckout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErro("");
+    setSucesso("");
+
+    if (carrinho.length === 0) {
+      setErro("O carrinho está vazio.");
+      return;
+    }
+
+    if (carrinho.length > 50) {
+      setErro("O carrinho não pode ultrapassar 50 produtos diferentes.");
+      return;
+    }
+
+    setASubmeter(true);
+
+    try {
+      const resposta = await fetch("/api/mercado/encomendas", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          itens: carrinho.map((item) => ({
+            product_id: item.id,
+            quantidade: item.quantidade,
+          })),
+          ...dados,
+        }),
+      });
+
+      const resultado = await resposta.json().catch(() => null);
+
+      if (!resposta.ok) {
+        if (resposta.status === 401) {
+          setErro("Inicia sessão para concluir a encomenda.");
+        } else {
+          setErro(
+            resultado?.erro ??
+            "Não foi possível concluir a encomenda. Verifica os dados e tenta novamente."
+          );
+        }
+        return;
+      }
+
+      localStorage.removeItem(CHAVE_CARRINHO);
+      setCarrinho([]);
+      setSucesso("Encomenda criada com sucesso. A consultar as tuas encomendas...");
+
+      router.push("/mercado/encomendas");
+    } catch {
+      setErro("Não foi possível contactar o servidor. Verifica a ligação e tenta novamente.");
+    } finally {
+      setASubmeter(false);
+    }
+  }
+
+  if (!carregado) {
+    return (
+      <main className="mx-auto max-w-5xl px-4 py-12">
+        <p className="text-sm text-slate-600">A carregar o carrinho...</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-10">
+      <div className="mb-8">
+        <a
+          href="/mercado"
+          className="text-sm font-semibold text-green-800 hover:underline"
+        >
+          Voltar ao Mercado
+        </a>
+        <h1 className="mt-4 text-3xl font-bold text-slate-900">
+          Finalizar encomenda
+        </h1>
+        <p className="mt-2 text-slate-600">
+          Confirma os produtos e indica os dados necessários para a entrega.
+        </p>
+      </div>
+
+      {erro && (
+        <div
+          role="alert"
+          className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        >
+          {erro}
+          {erro.includes("Inicia sessão") && (
+            <a
+              href="/mercado/entrar"
+              className="ml-2 font-bold underline"
+            >
+              Iniciar sessão
+            </a>
+          )}
+        </div>
+      )}
+
+      {sucesso && (
+        <div
+          role="status"
+          className="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800"
+        >
+          {sucesso}
+        </div>
+      )}
+
+      {carrinho.length === 0 ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+          <h2 className="text-xl font-bold text-slate-900">
+            O teu carrinho está vazio
+          </h2>
+          <p className="mt-2 text-slate-600">
+            Adiciona produtos ao carrinho antes de finalizar a encomenda.
+          </p>
+          <a
+            href="/mercado"
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-green-700 px-6 py-3 font-bold text-white hover:bg-green-800"
+          >
+            Explorar produtos
+          </a>
+        </section>
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="space-y-8">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="mb-5 flex items-center justify-between gap-3">
+                <h2 className="text-xl font-bold text-slate-900">
+                  Produtos seleccionados
+                </h2>
+                <span className="text-sm text-slate-500">
+                  {totalArtigos} artigo(s)
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-200">
+                {carrinho.map((item) => (
+                  <article
+                    key={item.id}
+                    className="flex flex-col gap-4 py-5 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-slate-900">
+                        {item.nome}
+                      </h3>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {formatarPreco(item.preco)} / {item.unidade}
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-slate-700">
+                        Indicativo: {formatarPreco(item.preco * item.quantidade)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <label className="sr-only" htmlFor={`quantidade-${item.id}`}>
+                        Quantidade de {item.nome}
+                      </label>
+                      <input
+                        id={`quantidade-${item.id}`}
+                        type="number"
+                        min="1"
+                        max="1000000"
+                        step="1"
+                        value={item.quantidade}
+                        onChange={(event) =>
+                          alterarQuantidade(item.id, Number(event.target.value))
+                        }
+                        className="min-h-11 w-24 rounded-lg border border-slate-300 px-3 text-center text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removerProduto(item.id)}
+                        className="min-h-11 rounded-lg border border-red-200 px-3 text-sm font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <form
+              id="formulario-checkout"
+              onSubmit={submeterCheckout}
+              className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+            >
+              <h2 className="mb-5 text-xl font-bold text-slate-900">
+                Dados de entrega
+              </h2>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label htmlFor="destinatario" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Nome do destinatário
+                  </label>
+                  <input
+                    id="destinatario"
+                    required
+                    minLength={3}
+                    maxLength={120}
+                    value={dados.destinatario}
+                    onChange={(event) => actualizarCampo("destinatario", event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-slate-300 px-4 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="Nome completo"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="telefone" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Telefone
+                  </label>
+                  <input
+                    id="telefone"
+                    type="tel"
+                    required
+                    minLength={5}
+                    maxLength={30}
+                    value={dados.telefone_entrega}
+                    onChange={(event) => actualizarCampo("telefone_entrega", event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-slate-300 px-4 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="Ex.: 923 000 000"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="provincia" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Província
+                  </label>
+                  <input
+                    id="provincia"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={dados.provincia_entrega}
+                    onChange={(event) => actualizarCampo("provincia_entrega", event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-slate-300 px-4 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="Província de entrega"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="municipio" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Município
+                  </label>
+                  <input
+                    id="municipio"
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    value={dados.municipio_entrega}
+                    onChange={(event) => actualizarCampo("municipio_entrega", event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-slate-300 px-4 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="Município"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="endereco" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Endereço completo
+                  </label>
+                  <textarea
+                    id="endereco"
+                    required
+                    minLength={5}
+                    maxLength={300}
+                    rows={3}
+                    value={dados.endereco_entrega}
+                    onChange={(event) => actualizarCampo("endereco_entrega", event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="Rua, bairro, referência ou ponto de entrega"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="instrucoes" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Instruções adicionais (opcional)
+                  </label>
+                  <textarea
+                    id="instrucoes"
+                    maxLength={1000}
+                    rows={3}
+                    value={dados.instrucoes_entrega}
+                    onChange={(event) => actualizarCampo("instrucoes_entrega", event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="Informações úteis para a entrega"
+                  />
+                </div>
+              </div>
+              <section className="mt-8 border-t border-slate-200 pt-6">
+                <h2 className="text-xl font-bold text-slate-900">Método de pagamento</h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  Métodos disponíveis para demonstração institucional, ainda sem integração.
+                </p>
+                <div className="mt-4 grid gap-3">
+                  <div className="rounded-xl border border-green-700 bg-green-50 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-semibold text-slate-900">Multicaixa Express</span>
+                      <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-green-800">A activar</span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">Pagamento através da aplicação Multicaixa Express.</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-semibold text-slate-900">Visa / Mastercard</span>
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">A activar</span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">Pagamento com cartão bancário.</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-semibold text-slate-900">Referência Multicaixa</span>
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">A activar</span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">Pagamento através de referência bancária.</p>
+                  </div>
+                </div>
+                <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+                  Demonstração institucional: os pagamentos reais serão activados após contratação e configuração dos prestadores. Nenhum valor será cobrado nesta fase.
+                </p>
+              </section>
+            </form>
+          </div>
+
+          <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 lg:sticky lg:top-6">
+            <h2 className="text-xl font-bold text-slate-900">
+              Resumo da encomenda
+            </h2>
+
+            <div className="mt-5 flex justify-between gap-4 text-sm text-slate-600">
+              <span>Produtos</span>
+              <span>{carrinho.length}</span>
+            </div>
+
+            <div className="mt-3 flex justify-between gap-4 text-sm text-slate-600">
+              <span>Quantidade total</span>
+              <span>{totalArtigos}</span>
+            </div>
+
+            <div className="my-5 border-t border-slate-200" />
+
+            <div className="flex items-start justify-between gap-4">
+              <span className="font-semibold text-slate-900">
+                Subtotal indicativo
+              </span>
+              <span className="text-right text-lg font-bold text-green-800">
+                {formatarPreco(subtotalIndicativo)}
+              </span>
+            </div>
+
+            <p className="mt-3 text-xs leading-5 text-slate-500">
+              O valor apresentado é indicativo. Os preços e o stock serão
+              novamente verificados pelo servidor ao criar a encomenda.
+              Os custos de entrega, se aplicáveis, serão confirmados no
+              processamento da encomenda.
+            </p>
+
+            <button
+              type="submit"
+              form="formulario-checkout"
+              disabled={aSubmeter || carrinho.length === 0}
+              className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-green-700 px-5 py-3 font-bold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {aSubmeter ? "A criar encomenda..." : "Confirmar encomenda"}
+            </button>
+
+            <a
+              href="/mercado"
+              className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Continuar a comprar
+            </a>
+          </aside>
+        </div>
+      )}
+    </main>
+  );
+}

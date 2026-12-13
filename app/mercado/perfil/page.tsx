@@ -787,6 +787,24 @@ export default function PerfilVendedorPage() {
                   <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-1 group-hover:text-green-800" />
                 </Link>
 
+                <Link
+                  href="/mercado/encomendas"
+                  className="group flex items-center gap-3 rounded-xl border border-slate-100 p-3 transition hover:border-green-200 hover:bg-green-50"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-100 text-green-800">
+                    <Package className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-slate-800">
+                      Gerir encomendas
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      Acompanhar compras e gerir vendas
+                    </span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-1 group-hover:text-green-800" />
+                </Link>
+
                 <div className="flex items-center gap-3 rounded-xl border border-slate-100 p-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
                     <Settings2 className="h-5 w-5" />
