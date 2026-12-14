@@ -150,8 +150,23 @@ export default function AgroacademiaPage() {
   const [universidadePesquisa, setUniversidadePesquisa] = useState("");
   const [indiceDestaque, setIndiceDestaque] = useState(0);
 
+  useEffect(() => {
+    if (!eventos.length) return;
 
-const filtrados = useMemo(() => {
+    const parametros = new URLSearchParams(window.location.search);
+    const eventoId = Number(parametros.get("evento"));
+
+    if (!Number.isInteger(eventoId) || eventoId <= 0) return;
+
+    const evento = eventos.find((item) => item.id === eventoId);
+
+    if (evento) {
+      setMostrarInscricao(false);
+      setSeleccionado(evento);
+    }
+  }, [eventos]);
+
+  const filtrados = useMemo(() => {
   const termo = pesquisa.trim().toLocaleLowerCase("pt-PT");
 
   return eventos.filter((evento) => {
@@ -320,6 +335,7 @@ const filtrados = useMemo(() => {
   <PartilharConteudo
     titulo={seleccionado.titulo}
     texto={seleccionado.resumo}
+    url={`${window.location.origin}/agroacademia?evento=${seleccionado.id}`}
   />
   <InteracoesSociais
     conteudoTipo="evento_agroacademia"
