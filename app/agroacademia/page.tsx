@@ -335,7 +335,7 @@ export default function AgroacademiaPage() {
   <PartilharConteudo
     titulo={seleccionado.titulo}
     texto={seleccionado.resumo}
-    url={`${window.location.origin}/agroacademia?evento=${seleccionado.id}`}
+    url={`${window.location.origin}/agroacademia/eventos/${seleccionado.id}`}
   />
   <InteracoesSociais
     conteudoTipo="evento_agroacademia"
