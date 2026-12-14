@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import InteracoesSociais from "@/components/social/InteracoesSociais";
+import PartilharConteudo from "@/components/social/PartilharConteudo";
 
 import {
   ResponsiveContainer,
@@ -1790,7 +1792,17 @@ const dadosProvinciaisGrafico = useMemo(() => {
                       </p>
                     )}
                   </div>
-                </article>
+                <div className="mt-6 space-y-5 border-t border-slate-100 pt-5">
+  <PartilharConteudo
+    titulo={`${campanha?.nome || campanha?.codigo || "Levantamento"} — ${provincia?.nome || "Província"} — ${cultura?.nome || "Cultura"}`}
+    texto={item.descricao || "Consulte os dados agropecuários publicados pela AGROINOVA ANGOLA."}
+  />
+  <InteracoesSociais
+    conteudoTipo="levantamento"
+    conteudoId={item.id}
+  />
+</div>
+</article>
               );
             })
           ) : (

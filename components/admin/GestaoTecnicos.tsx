@@ -577,8 +577,8 @@ export default function GestaoTecnicos() {
       return "O documento do livro deve estar em formato PDF.";
     }
 
-    if (pdf && pdf.size > 25 * 1024 * 1024) {
-      return "O PDF não pode ultrapassar 25 MB.";
+    if (pdf && pdf.size > 20 * 1024 * 1024) {
+      return "O PDF não pode ultrapassar 20 MB.";
     }
 
     return null;
@@ -1348,7 +1348,7 @@ if (!resposta.ok || dados.sucesso !== true) {
                       }
                     />
                     <p style={ESTILO.detalhe}>
-                      Tamanho máximo: 25 MB.
+                      Tamanho máximo: 20 MB.
                     </p>
 
                     {formulario.livro_pdf && (

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-type ConteudoTipo = "noticia" | "cultura" | "produto";
+type ConteudoTipo = "noticia" | "cultura" | "produto" | "evento_agroacademia" | "levantamento" | "tecnico";
 type AlvoTipo = ConteudoTipo | "comentario";
 type Reacao = "gosto" | "adoro" | "haha" | "uau" | "triste" | "apoio";
 

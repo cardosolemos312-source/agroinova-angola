@@ -550,18 +550,12 @@ export default function InvestigacaoPage() {
                             </p>
                           ) : null}
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setModal({
-                                tipo: "especialista",
-                                especialista: pessoa,
-                              })
-                            }
-                            className="w-full rounded-xl bg-green-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-950"
-                          >
-                            Consultar perfil →
-                          </button>
+                          <Link
+  href={`/tecnicos/${encodeURIComponent(pessoa.id)}`}
+  className="block w-full rounded-xl bg-green-800 px-4 py-3 text-center text-sm font-bold text-white transition hover:bg-green-950"
+>
+  Consultar perfil →
+</Link>
 
                         </div>
 
