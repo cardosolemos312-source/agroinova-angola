@@ -102,6 +102,19 @@ export default function PublicarProdutoPage() {
           );
           return;
         }
+        const { data: vendedor, error: erroVendedor } = await supabase
+          .from("mercado_vendedores")
+          .select("id")
+          .eq("user_id", data.user.id)
+          .eq("estado", "ativo")
+          .maybeSingle();
+
+        if (cancelado) return;
+
+        if (erroVendedor || !vendedor) {
+          router.replace("/mercado");
+          return;
+        }
 
         setVerificandoSessao(false);
       } catch {

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,6 +34,7 @@ type Encomenda = {
   grupo_compra_id: string;
   comprador_id: string;
   vendedor_id: string;
+  nome_comprador?: string | null;
   destinatario: string;
   telefone_entrega: string;
   provincia_entrega: string;
@@ -47,6 +50,22 @@ type Encomenda = {
   criado_em: string;
   itens: ItemEncomenda[];
   papel: "comprador" | "vendedor";
+};
+
+type Negociacao = {
+  id: string;
+  produto_id: string;
+  comprador_id: string;
+  vendedor_id: string;
+  nome_comprador?: string | null;
+  quantidade: number;
+  preco_proposto: number | null;
+  estado: string;
+  mensagem_comprador: string | null;
+  mensagem_vendedor: string | null;
+  criada_em: string;
+  papel: "comprador" | "vendedor";
+  produto: { id: string; nome: string; unidade: string } | null;
 };
 
 type Separador = "todas" | "compras" | "vendas";
@@ -124,6 +143,32 @@ export default function EncomendasPage() {
   const [erro, setErro] = useState("");
   const [erroAcao, setErroAcao] = useState("");
   const [actualizandoEncomendaId, setActualizandoEncomendaId] = useState("");
+  const [negociacoes, setNegociacoes] = useState<Negociacao[]>([]);
+  const [precosPropostos, setPrecosPropostos] = useState<Record<string, string>>({});
+  const [mensagensPropostas, setMensagensPropostas] = useState<Record<string, string>>({});
+  const [aActualizarNegociacao, setAActualizarNegociacao] = useState("");
+  const [erroNegociacao, setErroNegociacao] = useState("");
+  const [sucessoNegociacao, setSucessoNegociacao] = useState("");
+  const router = useRouter();
+
+  useEffect(() => {
+    let activo = true;
+
+    async function verificarSessao() {
+      const supabase = createClient();
+      const { data: { user }, error } = await supabase.auth.getUser();
+
+      if (activo && (error || !user)) {
+        router.replace("/mercado/entrar?redirect=%2Fmercado%2Fencomendas");
+      }
+    }
+
+    void verificarSessao();
+
+    return () => {
+      activo = false;
+    };
+  }, [router]);
 
   const carregarEncomendas = useCallback(async (silencioso = false) => {
     if (silencioso) {
@@ -205,9 +250,137 @@ export default function EncomendasPage() {
       setActualizandoEncomendaId("");
     }
   };
+  const carregarNegociacoes = useCallback(async () => {
+    try {
+      const resposta = await fetch("/api/mercado/negociacoes", {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      const resultado = await resposta.json();
+
+      if (!resposta.ok) {
+        throw new Error(resultado.erro || "Não foi possível carregar as negociações.");
+      }
+
+      setNegociacoes(
+        Array.isArray(resultado.negociacoes) ? resultado.negociacoes : []
+      );
+    } catch (error) {
+      setErroNegociacao(
+        error instanceof Error ? error.message : "Erro ao carregar negociações."
+      );
+    }
+  }, []);
+
+  const responderNegociacao = async (
+    negociacao: Negociacao,
+    acao: "propor" | "aceitar" | "rejeitar"
+  ) => {
+    setAActualizarNegociacao(negociacao.id);
+    setErroNegociacao("");
+    setSucessoNegociacao("");
+
+    try {
+      const resposta = await fetch("/api/mercado/negociacoes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: negociacao.id,
+          acao,
+          ...(acao === "propor"
+            ? {
+                preco_proposto: Number(precosPropostos[negociacao.id]),
+                mensagem_vendedor: mensagensPropostas[negociacao.id] || "",
+              }
+            : {}),
+        }),
+      });
+
+      const resultado = await resposta.json();
+
+      if (!resposta.ok) {
+        throw new Error(resultado.erro || "Não foi possível actualizar a negociação.");
+      }
+
+      if (acao === "aceitar") {
+        const precoAceite = Number(negociacao.preco_proposto);
+
+        if (!Number.isFinite(precoAceite) || precoAceite <= 0) {
+          throw new Error("A proposta não contém um preço válido.");
+        }
+
+        const chaveCarrinho = "agroinova-mercado-carrinho";
+        const carrinhoActual = JSON.parse(
+          window.localStorage.getItem(chaveCarrinho) || "[]"
+        );
+
+        const itemActualizado = {
+          id: negociacao.produto_id,
+          nome: negociacao.produto?.nome || "Produto negociado",
+          preco: precoAceite,
+          unidade: negociacao.produto?.unidade || "unidade",
+          quantidade: Number(negociacao.quantidade),
+          negociavel: false,
+          negociacao_id: negociacao.id,
+        };
+
+        const existe = carrinhoActual.some(
+          (item: { id: string }) => item.id === negociacao.produto_id
+        );
+
+        const novoCarrinho = existe
+          ? carrinhoActual.map((item: { id: string }) =>
+              item.id === negociacao.produto_id
+                ? { ...item, ...itemActualizado }
+                : item
+            )
+          : [...carrinhoActual, itemActualizado];
+
+        window.localStorage.setItem(
+          chaveCarrinho,
+          JSON.stringify(novoCarrinho)
+        );
+      }
+
+      setSucessoNegociacao(
+        resultado.mensagem || "Negociação actualizada com sucesso."
+      );
+      await carregarNegociacoes();
+    } catch (error) {
+      setErroNegociacao(
+        error instanceof Error ? error.message : "Erro ao actualizar a negociação."
+      );
+    } finally {
+      setAActualizarNegociacao("");
+    }
+  };
+
   useEffect(() => {
     void carregarEncomendas();
-  }, [carregarEncomendas]);
+    void carregarNegociacoes();
+  }, [carregarEncomendas, carregarNegociacoes]);
+  useEffect(() => {
+    const intervaloNegociacoes = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void carregarNegociacoes();
+      }
+    }, 10000);
+
+    const actualizarAoVoltar = () => {
+      if (document.visibilityState === "visible") {
+        void carregarNegociacoes();
+      }
+    };
+
+    window.addEventListener("focus", actualizarAoVoltar);
+    document.addEventListener("visibilitychange", actualizarAoVoltar);
+
+    return () => {
+      window.clearInterval(intervaloNegociacoes);
+      window.removeEventListener("focus", actualizarAoVoltar);
+      document.removeEventListener("visibilitychange", actualizarAoVoltar);
+    };
+  }, [carregarNegociacoes]);
 
   const compras = useMemo(
     () => encomendas.filter((item) => item.papel === "comprador"),
@@ -362,6 +535,180 @@ export default function EncomendasPage() {
         </section>
 
         <section className="mt-9">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">Negociações de preços</h2>
+              <p className="mt-1 text-sm text-gray-500">
+                Consulte propostas e responda às negociações dos produtos.
+              </p>
+            </div>
+            <span className="rounded-full bg-green-50 px-3 py-1 text-sm font-semibold text-green-800">
+              {negociacoes.length} negociação(ões)
+            </span>
+          </div>
+
+          {erroNegociacao && (
+            <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              {erroNegociacao}
+            </p>
+          )}
+
+          {sucessoNegociacao && (
+            <p className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
+              {sucessoNegociacao}
+            </p>
+          )}
+
+          {negociacoes.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+              Ainda não existem negociações de preços.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {negociacoes.map((negociacao) => (
+                <article
+                  key={negociacao.id}
+                  className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold text-gray-900">
+                        {negociacao.produto?.nome || "Produto indisponível"}
+                      </h3>
+                      <p className="mt-1 text-sm text-gray-500">
+                        Quantidade: {negociacao.quantidade}{" "}
+                        {negociacao.produto?.unidade || ""}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        {new Date(negociacao.criada_em).toLocaleString("pt-AO")}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">
+                      {negociacao.estado.replaceAll("_", " ")}
+                    </span>
+                  </div>
+
+                  {negociacao.mensagem_comprador && (
+                    <div className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+                      <strong>Mensagem do comprador:</strong>{" "}
+                      {negociacao.mensagem_comprador}
+                    </div>
+                  )}
+
+                  {negociacao.estado === "solicitada" &&
+                    negociacao.papel === "vendedor" && (
+                      <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
+                        <label className="block text-sm font-medium text-gray-700">
+                          Preço proposto (Kz)
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={precosPropostos[negociacao.id] || ""}
+                            onChange={(e) =>
+                              setPrecosPropostos((actual) => ({
+                                ...actual,
+                                [negociacao.id]: e.target.value,
+                              }))
+                            }
+                            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+                            placeholder="Introduza o preço"
+                          />
+                        </label>
+
+                        <label className="block text-sm font-medium text-gray-700">
+                          Mensagem (opcional)
+                          <textarea
+                            value={mensagensPropostas[negociacao.id] || ""}
+                            onChange={(e) =>
+                              setMensagensPropostas((actual) => ({
+                                ...actual,
+                                [negociacao.id]: e.target.value,
+                              }))
+                            }
+                            rows={2}
+                            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+                            placeholder="Condições da proposta..."
+                          />
+                        </label>
+
+                        <button
+                          type="button"
+                          disabled={
+                            aActualizarNegociacao === negociacao.id ||
+                            !precosPropostos[negociacao.id] ||
+                            Number(precosPropostos[negociacao.id]) <= 0
+                          }
+                          onClick={() =>
+                            void responderNegociacao(negociacao, "propor")
+                          }
+                          className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {aActualizarNegociacao === negociacao.id
+                            ? "A enviar..."
+                            : "Enviar proposta"}
+                        </button>
+                      </div>
+                    )}
+
+                  {negociacao.estado === "proposta_enviada" && (
+                    <div className="mt-4 rounded-lg bg-blue-50 p-3">
+                      <p className="text-sm font-semibold text-blue-900">
+                        Proposta:{" "}
+                        {negociacao.preco_proposto !== null
+                          ? `${Number(negociacao.preco_proposto).toLocaleString("pt-AO")} Kz`
+                          : "Preço não indicado"}
+                      </p>
+                      {negociacao.mensagem_vendedor && (
+                        <p className="mt-1 text-sm text-blue-800">
+                          {negociacao.mensagem_vendedor}
+                        </p>
+                      )}
+
+                      {negociacao.papel === "comprador" && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={aActualizarNegociacao === negociacao.id}
+                            onClick={() =>
+                              void responderNegociacao(negociacao, "aceitar")
+                            }
+                            className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50"
+                          >
+                            Aceitar proposta
+                          </button>
+                          <button
+                            type="button"
+                            disabled={aActualizarNegociacao === negociacao.id}
+                            onClick={() =>
+                              void responderNegociacao(negociacao, "rejeitar")
+                            }
+                            className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Rejeitar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {negociacao.estado === "aceite" && (
+                    <p className="mt-3 text-sm font-medium text-green-700">
+                      Proposta aceite.
+                    </p>
+                  )}
+
+                  {negociacao.estado === "rejeitada" && (
+                    <p className="mt-3 text-sm font-medium text-red-700">
+                      Negociação rejeitada.
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+        <section className="mt-9">
           <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-xl font-extrabold text-[#17221b]">
@@ -372,7 +719,7 @@ export default function EncomendasPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               {(
                 [
                   ["todas", "Todas", encomendas.length],
@@ -384,15 +731,15 @@ export default function EncomendasPage() {
                   key={valor}
                   type="button"
                   onClick={() => setSeparador(valor)}
-                  className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+                  className={`inline-flex items-center gap-3 rounded-xl px-5 py-3 text-sm font-bold transition ${
                     separador === valor
                       ? "bg-[#166534] text-white shadow-sm"
                       : "border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
                   }`}
                 >
-                  {titulo}
+                  <span>{titulo}</span>
                   <span
-                    className={`ml-2 rounded-lg px-1.5 py-0.5 text-xs ${
+                    className={`inline-flex min-w-7 items-center justify-center rounded-lg px-2 py-1 text-xs tabular-nums ${
                       separador === valor
                         ? "bg-white/15 text-white"
                         : "bg-slate-100 text-slate-500"
@@ -546,6 +893,26 @@ export default function EncomendasPage() {
                             </div>
                           ))}
                         </div>
+
+                        {encomenda.papel === "vendedor" && (
+
+                          <div className="mt-5 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
+
+                            <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+
+                              Comprador
+
+                            </p>
+
+                            <p className="mt-1 text-sm font-semibold text-slate-800">
+
+                              {encomenda.nome_comprador || "Nome não disponível"}
+
+                            </p>
+
+                          </div>
+
+                        )}
 
                         <div className="mt-5 border-t border-slate-100 pt-4">
                           <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">

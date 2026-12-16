@@ -1,0 +1,3125 @@
+
+========== app\mercado\page.tsx ==========
+
+
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import PartilharConteudo from "@/components/social/PartilharConteudo";
+import { createClient } from "@/lib/supabase/client";
+
+type ItemCarrinho = {
+  id: string;
+  nome: string;
+  preco: number | null;
+  unidade: string;
+  quantidade: number;
+  negociavel?: boolean;
+};
+type Produto = {
+  id: string;
+  nome: string;
+  categoria: string;
+  provincia: string;
+  municipio: string;
+  preco: number | null;
+  unidade: string;
+  imagem: string;
+  descricao: string;
+  negociavel?: boolean;
+  demonstracao?: boolean;
+};
+
+const categorias = [
+  "Todos",
+  "Cereais",
+  "HortÃ­colas",
+  "Frutas",
+  "TubÃ©rculos",
+  "Leguminosas",
+  "PecuÃ¡ria",
+  "Sementes",
+  "Equipamentos",
+  "Outros",
+];
+
+const provincias = [
+  "Todas",
+  "Bengo",
+  "Benguela",
+  "BiÃ©",
+  "Cabinda",
+  "Cuando",
+  "Cuanza Norte",
+  "Cuanza Sul",
+  "Cunene",
+  "Huambo",
+  "HuÃ­la",
+  "Icolo e Bengo",
+  "Luanda",
+  "Lunda Norte",
+  "Lunda Sul",
+  "Malanje",
+  "Moxico",
+  "Moxico Leste",
+  "Namibe",
+  "UÃ­ge",
+  "Zaire",
+];
+
+const exemplos: Produto[] = [
+  {
+    id: "exemplo-milho",
+    nome: "Milho em grÃ£o",
+    categoria: "Cereais",
+    provincia: "Huambo",
+    municipio: "Huambo",
+    preco: null,
+    unidade: "kg",
+    imagem:
+      "https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=900&q=85",
+    descricao: "Exemplo ilustrativo de anÃºncio de milho em grÃ£o.",
+    negociavel: true,
+    demonstracao: true,
+  },
+  {
+    id: "exemplo-tomate",
+    nome: "Tomate fresco",
+    categoria: "HortÃ­colas",
+    provincia: "Benguela",
+    municipio: "Benguela",
+    preco: null,
+    unidade: "kg",
+    imagem:
+      "https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=900&q=85",
+    descricao: "Exemplo ilustrativo de anÃºncio de tomate fresco.",
+    negociavel: true,
+    demonstracao: true,
+  },
+  {
+    id: "exemplo-batata",
+    nome: "Batata rena",
+    categoria: "TubÃ©rculos",
+    provincia: "HuÃ­la",
+    municipio: "Lubango",
+    preco: null,
+    unidade: "kg",
+    imagem:
+      "https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=85",
+    descricao: "Exemplo ilustrativo de anÃºncio de batata.",
+    negociavel: true,
+    demonstracao: true,
+  },
+  {
+    id: "exemplo-feijao",
+    nome: "FeijÃ£o seco",
+    categoria: "Leguminosas",
+    provincia: "BiÃ©",
+    municipio: "Kuito",
+    preco: null,
+    unidade: "kg",
+    imagem:
+      "https://images.unsplash.com/photo-1551462147-ff29053bfc14?auto=format&fit=crop&w=900&q=85",
+    descricao: "Exemplo ilustrativo de anÃºncio de feijÃ£o seco.",
+    negociavel: true,
+    demonstracao: true,
+  },
+  {
+    id: "exemplo-banana",
+    nome: "Banana",
+    categoria: "Frutas",
+    provincia: "UÃ­ge",
+    municipio: "UÃ­ge",
+    preco: null,
+    unidade: "kg",
+    imagem:
+      "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=900&q=85",
+    descricao: "Exemplo ilustrativo de anÃºncio de banana.",
+    negociavel: true,
+    demonstracao: true,
+  },
+  {
+    id: "exemplo-galinha",
+    nome: "Aves de capoeira",
+    categoria: "PecuÃ¡ria",
+    provincia: "Cuanza Sul",
+    municipio: "Sumbe",
+    preco: null,
+    unidade: "unidade",
+    imagem:
+      "https://images.unsplash.com/photo-1548550023-2bdb3c5beed7?auto=format&fit=crop&w=900&q=85",
+    descricao: "Exemplo ilustrativo de anÃºncio de aves.",
+    negociavel: true,
+    demonstracao: true,
+  },
+];
+
+function formatarPreco(preco: number | null, unidade: string) {
+  if (preco === null) return "PreÃ§o sob consulta";
+
+  return `${new Intl.NumberFormat("pt-PT", {
+    maximumFractionDigits: 2,
+  }).format(preco)} Kz / ${unidade}`;
+}
+
+function converterProduto(valor: unknown): Produto | null {
+  if (!valor || typeof valor !== "object") return null;
+
+  const item = valor as Record<string, unknown>;
+
+  if (typeof item.id !== "string" || typeof item.nome !== "string") {
+    return null;
+  }
+
+  const imagens = Array.isArray(item.imagens) ? item.imagens : [];
+
+  const imagem =
+    typeof item.imagem === "string"
+      ? item.imagem
+      : imagens.find(
+          (entrada): entrada is string =>
+            typeof entrada === "string" && entrada.trim().length > 0,
+        ) ?? "";
+
+  const preco =
+    (item.preco === null || (typeof item.preco === "number" && Number.isFinite(item.preco)))
+      ? item.preco
+      : null;
+
+  return {
+    id: item.id,
+    nome: item.nome,
+    categoria:
+      typeof item.categoria === "string" ? item.categoria : "Outros",
+    provincia: typeof item.provincia === "string" ? item.provincia : "",
+    municipio: typeof item.municipio === "string" ? item.municipio : "",
+    preco,
+    unidade: typeof item.unidade === "string" ? item.unidade : "unidade",
+    imagem,
+    descricao: typeof item.descricao === "string" ? item.descricao : "",
+    negociavel:
+      typeof item.negociavel === "boolean"
+        ? item.negociavel
+        : typeof item.preco_negociavel === "boolean"
+          ? item.preco_negociavel
+          : false,
+    demonstracao: false,
+  };
+}
+
+export default function MercadoPage() {
+  const [pesquisa, setPesquisa] = useState("");
+  const [categoria, setCategoria] = useState("Todos");
+  const [provincia, setProvincia] = useState("Todas");
+  const [ordenacao, setOrdenacao] = useState("recentes");
+  const [produtos, setProdutos] = useState<Produto[]>(exemplos);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [consultaConcluida, setConsultaConcluida] = useState(false);
+
+  const [perfilVendedorAtivo, setPerfilVendedorAtivo] = useState(false);
+  const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
+  const [carrinhoCarregado, setCarrinhoCarregado] = useState(false);
+
+  useEffect(() => {
+    try {
+      const guardado = localStorage.getItem("agroinova-mercado-carrinho");
+      if (guardado) {
+        const itens: unknown = JSON.parse(guardado);
+        if (Array.isArray(itens)) {
+          setCarrinho(itens.filter((item): item is ItemCarrinho =>
+            item &&
+            typeof item.id === "string" &&
+            typeof item.nome === "string" &&
+            (item.preco === null || (typeof item.preco === "number" && Number.isFinite(item.preco))) &&
+            typeof item.unidade === "string" &&
+            Number.isInteger(item.quantidade) &&
+            item.quantidade > 0
+          ));
+        }
+      }
+    } catch {
+      localStorage.removeItem("agroinova-mercado-carrinho");
+    } finally {
+      setCarrinhoCarregado(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (carrinhoCarregado) {
+      localStorage.setItem(
+        "agroinova-mercado-carrinho",
+        JSON.stringify(carrinho),
+      );
+    }
+  }, [carrinho, carrinhoCarregado]);
+
+  function adicionarAoCarrinho(produto: Produto) {
+    if (produto.demonstracao) return;
+
+    const negociavel = Boolean(produto.negociavel || produto.preco === null);
+    const preco = negociavel ? null : produto.preco;
+
+    if (!negociavel && (preco === null || !Number.isFinite(preco))) return;
+
+    setCarrinho((actual) => {
+      const existente = actual.find((item) => item.id === produto.id);
+
+      if (existente) {
+        return actual.map((item) =>
+          item.id === produto.id
+            ? { ...item, quantidade: item.quantidade + 1 }
+            : item
+        );
+      }
+
+      return [
+        ...actual,
+        {
+          id: produto.id,
+          nome: produto.nome,
+          preco,
+          unidade: produto.unidade,
+          quantidade: 1,
+          negociavel,
+        },
+      ];
+    });
+  }
+
+  const totalArtigosCarrinho = carrinho.reduce(
+    (total, item) => total + item.quantidade,
+    0,
+  );
+  const [aVerificarVendedor, setAVerificarVendedor] = useState(true);
+  const atualizarProdutos = useCallback(async () => {
+    setCarregando(true);
+    setErro("");
+
+    try {
+      const resposta = await fetch("/api/mercado/produtos", {
+        method: "GET",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+        },
+      });
+
+      if (!resposta.ok) {
+        throw new Error("NÃ£o foi possÃ­vel consultar os anÃºncios.");
+      }
+
+      const dados: unknown = await resposta.json();
+
+      const lista: unknown[] | null = Array.isArray(dados)
+        ? dados
+        : dados &&
+            typeof dados === "object" &&
+            "produtos" in dados &&
+            Array.isArray((dados as { produtos: unknown }).produtos)
+          ? (dados as { produtos: unknown[] }).produtos
+          : null;
+
+      if (!lista) {
+        throw new Error("A resposta da API nÃ£o tem o formato esperado.");
+      }
+
+      const validos = lista
+        .map(converterProduto)
+        .filter((produto): produto is Produto => produto !== null);
+
+      setProdutos(validos);
+      setConsultaConcluida(true);
+    } catch {
+      setErro(
+        "NÃ£o foi possÃ­vel atualizar os anÃºncios. Verifica a ligaÃ§Ã£o e tenta novamente.",
+      );
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void atualizarProdutos();
+
+    const intervalo = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void atualizarProdutos();
+      }
+    }, 30_000);
+
+    const aoVoltarAoSeparador = () => {
+      if (document.visibilityState === "visible") {
+        void atualizarProdutos();
+      }
+    };
+
+    document.addEventListener("visibilitychange", aoVoltarAoSeparador);
+
+    return () => {
+      window.clearInterval(intervalo);
+      document.removeEventListener(
+        "visibilitychange",
+        aoVoltarAoSeparador,
+      );
+    };
+  }, [atualizarProdutos]);
+
+  const produtosFiltrados = useMemo(() => {
+    const termo = pesquisa.trim().toLocaleLowerCase("pt-PT");
+
+    const resultado = produtos.filter((produto) => {
+      const correspondePesquisa =
+        !termo ||
+        [
+          produto.nome,
+          produto.categoria,
+          produto.provincia,
+          produto.municipio,
+          produto.descricao,
+        ]
+          .filter(Boolean)
+          .some((valor) =>
+            valor.toLocaleLowerCase("pt-PT").includes(termo),
+          );
+
+      const correspondeCategoria =
+        categoria === "Todos" || produto.categoria === categoria;
+
+      const correspondeProvincia =
+        provincia === "Todas" || produto.provincia === provincia;
+
+      return (
+        correspondePesquisa &&
+        correspondeCategoria &&
+        correspondeProvincia
+      );
+    });
+
+    if (ordenacao === "menor-preco") {
+      resultado.sort(
+        (a, b) =>
+          (a.preco ?? Number.POSITIVE_INFINITY) -
+          (b.preco ?? Number.POSITIVE_INFINITY),
+      );
+    } else if (ordenacao === "maior-preco") {
+      resultado.sort(
+        (a, b) =>
+          (b.preco ?? Number.NEGATIVE_INFINITY) -
+          (a.preco ?? Number.NEGATIVE_INFINITY),
+      );
+    }
+
+    return resultado;
+  }, [produtos, pesquisa, categoria, provincia, ordenacao]);
+
+  return (
+    <main className="min-h-screen bg-[#f5f8f4] text-[#17221b]">
+      <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#103d27] via-[#166534] to-[#238444]">
+        <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full bg-white/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 left-1/3 h-80 w-80 rounded-full bg-lime-300/10 blur-3xl" />
+
+        <div className="relative mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16 lg:py-20">
+          <nav className="mb-10 flex flex-wrap items-center gap-2 text-sm text-green-100">
+            <Link href="/" className="transition hover:text-white">
+              InÃ­cio
+            </Link>
+            <span>/</span>
+            <span className="font-medium text-white">Mercado AGROINOVA</span>
+          </nav>
+
+          <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+            <div>
+              <span className="inline-flex rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-green-50">
+                Mercado agropecuÃ¡rio de Angola
+              </span>
+
+              <h1 className="mt-6 max-w-3xl text-4xl font-black leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
+                Do campo ao mercado.
+                <span className="mt-2 block text-lime-300">
+                  Mais oportunidades para produzir e vender.
+                </span>
+              </h1>
+
+              <p className="mt-6 max-w-2xl text-base leading-8 text-green-50 sm:text-lg">
+                Um espaÃ§o para aproximar agricultores, cooperativas,
+                fazendas, empresas e compradores de produtos agropecuÃ¡rios
+                em Angola.
+              </p>
+
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link
+                  href="/mercado/publicar"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl px-6 py-3 font-bold !text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-green-800"
+                  style={{ backgroundColor: "#166534", color: "#ffffff" }}
+                >
+                  Publicar produto
+                  <span className="ml-2" aria-hidden="true">
+                    â†’
+                  </span>
+                </Link>
+
+                <Link
+                  href="/mercado/checkout"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-lime-200 bg-lime-300 px-6 py-3 font-bold text-green-950 transition hover:bg-lime-200"
+                >
+                  Carrinho ({totalArtigosCarrinho})
+                </Link>
+
+                <a
+                  href="#catalogo"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/40 px-6 py-3 font-bold text-white transition hover:bg-white/10"
+                >
+                  Explorar produtos
+                </a>
+
+                {perfilVendedorAtivo && !aVerificarVendedor && (
+                  <Link
+                    href="/mercado/perfil"
+                    className="inline-flex min-h-12 items-center justify-center rounded-xl border border-green-200 bg-white px-6 py-3 font-bold text-green-900 shadow-sm transition hover:bg-green-50"
+                  >
+                    Perfil de vendedor
+                  </Link>
+                )}
+
+                <Link
+                  href="/mercado/entrar"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/50 px-6 py-3 font-bold text-white transition hover:bg-white/10"
+                >
+                  Entrar
+                </Link>
+
+                <Link
+                  href="/mercado/entrar?modo=registar"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-green-300 px-6 py-3 font-bold text-green-950 transition hover:bg-green-200"
+                >
+                  Registar
+                </Link>
+              </div>
+
+              <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-green-50">
+                <span>Produtores nacionais</span>
+                <span>â€¢</span>
+                <span>Produtos agropecuÃ¡rios</span>
+                <span>â€¢</span>
+                <span>Contacto direto</span>
+              </div>
+            </div>
+
+            <div className="relative mx-auto w-full max-w-lg">
+              <div className="absolute -inset-3 rounded-[2rem] bg-lime-300/15 blur-xl" />
+              <div className="relative overflow-hidden rounded-[1.75rem] border border-white/20 bg-white/10 p-3 shadow-2xl backdrop-blur-sm">
+                <img
+                  src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1100&q=85"
+                  alt="Paisagem agrÃ­cola e campos de cultivo"
+                  className="h-72 w-full rounded-2xl object-cover sm:h-96"
+                />
+                <div className="absolute bottom-6 left-6 right-6 rounded-2xl border border-white/30 bg-white/95 p-4 shadow-xl">
+                  <p className="text-xs font-bold uppercase tracking-wider text-green-700">
+                    ProduÃ§Ã£o nacional
+                  </p>
+                  <p className="mt-1 text-lg font-extrabold text-gray-900">
+                    O teu produto pode chegar a novos compradores.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto -mt-6 max-w-7xl px-5 sm:px-8">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            {
+              titulo: "Produtos locais",
+              texto: "Descobre ofertas de diferentes provÃ­ncias.",
+              numero: "01",
+            },
+            {
+              titulo: "Venda direta",
+              texto: "Facilita o contacto entre vendedores e compradores.",
+              numero: "02",
+            },
+            {
+              titulo: "Mais visibilidade",
+              texto: "DÃ¡ maior alcance aos produtos do campo.",
+              numero: "03",
+            },
+          ].map((item) => (
+            <article
+              key={item.numero}
+              className="rounded-2xl border border-green-100 bg-white p-5 shadow-[0_8px_30px_rgba(20,83,45,0.07)]"
+            >
+              <span className="text-sm font-black tracking-widest text-green-700">
+                {item.numero}
+              </span>
+              <h2 className="mt-3 text-lg font-extrabold">{item.titulo}</h2>
+              <p className="mt-2 text-sm leading-6 text-gray-600">
+                {item.texto}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section
+        id="catalogo"
+        className="mx-auto max-w-7xl scroll-mt-24 px-5 py-14 sm:px-8 sm:py-16"
+      >
+        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="text-sm font-bold uppercase tracking-[0.16em] text-green-700">
+              Vitrine agropecuÃ¡ria
+            </p>
+            <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
+              Explorar produtos
+            </h2>
+            <p className="mt-3 max-w-2xl leading-7 text-gray-600">
+              Pesquisa produtos, seleciona uma categoria ou filtra por
+              provÃ­ncia para encontrares o que procuras.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void atualizarProdutos()}
+            disabled={carregando}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-green-200 bg-white px-5 py-3 text-sm font-bold text-green-800 transition hover:bg-green-50 disabled:cursor-wait disabled:opacity-60"
+          >
+            {carregando ? "A atualizar..." : "Atualizar anÃºncios"}
+          </button>
+        </div>
+
+        {carregando && !consultaConcluida && (
+          <p className="mt-5 text-sm text-gray-600" role="status">
+            A carregar os anÃºncios mais recentes...
+          </p>
+        )}
+
+        <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="grid gap-4 md:grid-cols-[1.5fr_1fr_1fr]">
+            <label className="block">
+              <span className="mb-2 block text-sm font-bold text-gray-700">
+                Pesquisar
+              </span>
+              <div className="flex h-12 items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 transition focus-within:border-green-600 focus-within:ring-2 focus-within:ring-green-100">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-5 w-5 shrink-0 text-gray-500"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m16 16 4 4" />
+                </svg>
+                <input
+                  value={pesquisa}
+                  onChange={(event) => setPesquisa(event.target.value)}
+                  placeholder="Ex.: milho, tomate, sementes..."
+                  className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
+                />
+              </div>
+            </label>
+
+            <label className="block">
+              <span className="mb-2 block text-sm font-bold text-gray-700">
+                ProvÃ­ncia
+              </span>
+              <select
+                value={provincia}
+                onChange={(event) => setProvincia(event.target.value)}
+                className="h-12 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-100"
+              >
+                {provincias.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="mb-2 block text-sm font-bold text-gray-700">
+                Ordenar por
+              </span>
+              <select
+                value={ordenacao}
+                onChange={(event) => setOrdenacao(event.target.value)}
+                className="h-12 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-100"
+              >
+                <option value="recentes">RelevÃ¢ncia / recentes</option>
+                <option value="menor-preco">Menor preÃ§o</option>
+                <option value="maior-preco">Maior preÃ§o</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            {categorias.map((item) => {
+              const selecionada = categoria === item;
+
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setCategoria(item)}
+                  className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                    selecionada
+                      ? "border-green-700 bg-green-700 text-white shadow-sm"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-green-300 hover:bg-green-50 hover:text-green-800"
+                  }`}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {erro && (
+          <div
+            role="status"
+            className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"
+          >
+            <p>{erro}</p>
+            <button
+              type="button"
+              onClick={() => void atualizarProdutos()}
+              disabled={carregando}
+              className="mt-2 font-bold underline underline-offset-4 disabled:opacity-50"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-gray-600" aria-live="polite">
+            <strong className="text-gray-900">
+              {produtosFiltrados.length}
+            </strong>{" "}
+            {produtosFiltrados.length === 1
+              ? "produto encontrado"
+              : "produtos encontrados"}
+          </p>
+
+          {(pesquisa || categoria !== "Todos" || provincia !== "Todas") && (
+            <button
+              type="button"
+              onClick={() => {
+                setPesquisa("");
+                setCategoria("Todos");
+                setProvincia("Todas");
+              }}
+              className="text-sm font-bold text-green-800 underline decoration-green-300 underline-offset-4 hover:text-green-950"
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
+
+        {produtosFiltrados.length > 0 ? (
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {produtosFiltrados.map((produto) => (
+              <article
+                key={produto.id}
+                className="group overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.04)] transition duration-300 hover:-translate-y-1 hover:border-green-200 hover:shadow-[0_16px_36px_rgba(20,83,45,0.12)]"
+              >
+                <div className="relative overflow-hidden bg-gray-100">
+                  <img
+                    src={
+                      produto.imagem ||
+                      "/imagens/mercado/produto-placeholder.jpg"
+                    }
+                    alt={produto.nome}
+                    loading="lazy"
+                    className="h-52 w-full object-cover transition duration-500 group-hover:scale-105"
+                    onError={(event) => {
+                      event.currentTarget.style.visibility = "hidden";
+                    }}
+                  />
+                  <span className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/95 px-3 py-1.5 text-xs font-bold text-green-800 shadow-sm">
+                    {produto.categoria}
+                  </span>
+                  {produto.demonstracao && (
+                    <span className="absolute bottom-3 left-3 rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900">
+                      Exemplo ilustrativo
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-5">
+                  <h3 className="text-lg font-extrabold leading-6 text-gray-900">
+                    {produto.nome}
+                  </h3>
+
+                  <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-gray-600">
+                    {produto.descricao}
+                  </p>
+
+                  <div className="mt-4 flex items-center gap-2 text-sm text-gray-500">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+                      <circle cx="12" cy="10" r="2.5" />
+                    </svg>
+                    <span>
+                      {produto.municipio
+                        ? `${produto.municipio}, ${produto.provincia}`
+                        : produto.provincia}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 border-t border-gray-100 pt-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      PreÃ§o
+                    </p>
+                    <p className="mt-1 text-lg font-black text-green-800">
+                      {formatarPreco(produto.preco, produto.unidade)}
+                    </p>
+                    {produto.negociavel && (
+                      <p className="mt-1 text-xs font-medium text-gray-500">
+                        PreÃ§o negociÃ¡vel
+                      </p>
+                    )}
+                  </div>
+
+                  {!produto.demonstracao &&
+                    produto.preco !== null &&
+                    !produto.negociavel && (
+                      <div className="mt-3 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => adicionarAoCarrinho(produto)}
+                          className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-green-700 bg-green-50 px-3 py-3 text-sm font-bold text-green-800 transition hover:bg-green-100"
+                        >
+                          Adicionar ao carrinho
+                        </button>
+
+                        <Link
+                          href="/mercado/checkout"
+                          className="flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-800"
+                        >
+                          Carrinho ({totalArtigosCarrinho})
+                        </Link>
+                      </div>
+                    )}
+                  {produto.demonstracao ? (
+                    <p className="mt-4 block w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-900">
+                      AnÃºncio de demonstraÃ§Ã£o
+                    </p>
+                  ) : (
+                    <Link
+                      href={`/mercado/produto/${encodeURIComponent(produto.id)}`}
+                      className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-800"
+                    >
+                      Ver produto
+                      <span className="ml-2" aria-hidden="true">
+                        â†’
+                      </span>
+                    </Link>
+                  )}
+                  {!produto.demonstracao && (
+                    <PartilharConteudo
+                      titulo={produto.nome}
+                      texto={`Consulta este produto no Mercado da AGROINOVA ANGOLA.`}
+                      url={`/mercado/produto/${encodeURIComponent(produto.id)}`}
+                    />
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-6 rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-16 text-center">
+            <h3 className="text-xl font-extrabold text-gray-900">
+              {carregando
+                ? "A carregar produtos..."
+                : consultaConcluida
+                  ? "Nenhum produto aprovado disponÃ­vel"
+                  : "Nenhum produto encontrado"}
+            </h3>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-gray-600">
+              {consultaConcluida
+                ? "Quando existirem anÃºncios aprovados, aparecerÃ£o automaticamente nesta vitrine. Podes tambÃ©m publicar o teu produto."
+                : "Experimenta alterar a pesquisa ou selecionar outra categoria ou provÃ­ncia."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void atualizarProdutos()}
+              disabled={carregando}
+              className="mt-5 rounded-xl bg-green-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-800 disabled:opacity-50"
+            >
+              {carregando ? "A carregar..." : "Atualizar anÃºncios"}
+            </button>
+          </div>
+        )}
+
+        <div className="mt-12 rounded-3xl bg-gradient-to-r from-green-900 to-green-700 p-7 text-white shadow-lg sm:p-10">
+          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-2xl">
+              <p className="text-sm font-bold uppercase tracking-widest text-green-200">
+                Ã‰s produtor ou cooperativa?
+              </p>
+              <h2 className="mt-3 text-2xl font-black sm:text-3xl">
+                DÃ¡ visibilidade Ã  tua produÃ§Ã£o.
+              </h2>
+              <p className="mt-3 leading-7 text-green-50">
+                Prepara os teus anÃºncios com fotografias, preÃ§os, quantidades
+                e localizaÃ§Ã£o para chegares a potenciais compradores.
+              </p>
+            </div>
+            <Link
+              href="/mercado/publicar"
+              className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl px-6 py-3 font-bold !text-white transition hover:bg-green-800"
+              style={{ backgroundColor: "#166534", color: "#ffffff" }}
+            >
+              ComeÃ§ar a publicar
+              <span className="ml-2" aria-hidden="true">
+                â†’
+              </span>
+            </Link>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+
+========== app\mercado\checkout\page.tsx ==========
+
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+
+type ItemCarrinho = {
+  id: string;
+  nome: string;
+  preco: number | null;
+  unidade: string;
+  quantidade: number;
+  negociavel?: boolean;
+};
+
+type DadosEntrega = {
+  destinatario: string;
+  telefone_entrega: string;
+  provincia_entrega: string;
+  municipio_entrega: string;
+  endereco_entrega: string;
+  instrucoes_entrega: string;
+};
+
+const CHAVE_CARRINHO = "agroinova-mercado-carrinho";
+
+const dadosIniciais: DadosEntrega = {
+  destinatario: "",
+  telefone_entrega: "",
+  provincia_entrega: "",
+  municipio_entrega: "",
+  endereco_entrega: "",
+  instrucoes_entrega: "",
+};
+
+function formatarPreco(valor: number) {
+  return new Intl.NumberFormat("pt-AO", {
+    style: "currency",
+    currency: "AOA",
+    maximumFractionDigits: 2,
+  }).format(valor);
+}
+
+const CONFIGURACAO_CHECKOUT = {
+  descontoPercentual: 0,
+  descontoFixo: 0,
+  comissaoAgroinovaPercentual: 5,
+  taxasPagamento: {
+    "multicaixa-express": 0,
+    visa: 0,
+    mastercard: 0,
+    "unitel-money": 0,
+    "referencia-multicaixa": 0,
+  } as Record<string, number>,
+};
+export default function CheckoutPage() {
+  const router = useRouter();
+
+  const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
+  const [carregado, setCarregado] = useState(false);
+  const [dados, setDados] = useState<DadosEntrega>(dadosIniciais);
+  const [erro, setErro] = useState("");
+  const [sucesso, setSucesso] = useState("");
+  const [aSubmeter, setASubmeter] = useState(false);
+  const [metodoPagamento, setMetodoPagamento] = useState("");
+  const [modalidadeExpress, setModalidadeExpress] = useState("");
+  const [telefoneExpress, setTelefoneExpress] = useState("");
+  const [telefoneUnitel, setTelefoneUnitel] = useState("");
+
+  useEffect(() => {
+    try {
+      const guardado = localStorage.getItem(CHAVE_CARRINHO);
+
+      if (guardado) {
+        const itens: unknown = JSON.parse(guardado);
+
+        if (Array.isArray(itens)) {
+          const validos = itens.filter((item): item is ItemCarrinho =>
+            item !== null &&
+            typeof item === "object" &&
+            typeof item.id === "string" &&
+            typeof item.nome === "string" &&
+            (item.preco === null || (typeof item.preco === "number" && Number.isFinite(item.preco))) &&
+            typeof item.unidade === "string" &&
+            Number.isInteger(item.quantidade) &&
+            item.quantidade > 0
+          );
+
+          setCarrinho(validos);
+        }
+      }
+    } catch {
+      localStorage.removeItem(CHAVE_CARRINHO);
+      setErro("NÃ£o foi possÃ­vel ler o carrinho guardado. Adiciona novamente os produtos.");
+    } finally {
+      setCarregado(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (carregado) {
+      localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(carrinho));
+    }
+  }, [carrinho, carregado]);
+
+  function actualizarCampo(campo: keyof DadosEntrega, valor: string) {
+    setDados((actual) => ({ ...actual, [campo]: valor }));
+  }
+
+  function alterarQuantidade(id: string, quantidade: number) {
+    if (!Number.isInteger(quantidade) || quantidade < 1) return;
+
+    setCarrinho((actual) =>
+      actual.map((item) =>
+        item.id === id ? { ...item, quantidade } : item
+      )
+    );
+  }
+
+  function removerProduto(id: string) {
+    setCarrinho((actual) => actual.filter((item) => item.id !== id));
+  }
+
+  const subtotalIndicativo = carrinho.reduce(
+    (total, item) => total + (item.preco ?? 0) * item.quantidade,
+    0
+  );
+
+  const totalArtigos = carrinho.reduce(
+    (total, item) => total + item.quantidade,
+    0
+  );
+
+  const descontoCalculado = Math.min(
+    subtotalIndicativo,
+    subtotalIndicativo * (CONFIGURACAO_CHECKOUT.descontoPercentual / 100) +
+      CONFIGURACAO_CHECKOUT.descontoFixo
+  );
+
+  const subtotalComDesconto = Math.max(
+    0,
+    subtotalIndicativo - descontoCalculado
+  );
+
+  const taxaPagamentoPercentual =
+    CONFIGURACAO_CHECKOUT.taxasPagamento[metodoPagamento] ?? 0;
+
+  const taxaPagamentoCalculada =
+    subtotalComDesconto * (taxaPagamentoPercentual / 100);
+
+  const totalFinalIndicativo =
+    subtotalComDesconto + taxaPagamentoCalculada;
+
+  const comissaoAgroinovaCalculada =
+    Math.round(
+      (subtotalComDesconto *
+        (CONFIGURACAO_CHECKOUT.comissaoAgroinovaPercentual / 100) +
+        Number.EPSILON) *
+        100
+    ) / 100;
+
+  const liquidoVendedoresIndicativo =
+    Math.round(
+      (subtotalComDesconto - comissaoAgroinovaCalculada + Number.EPSILON) *
+        100
+    ) / 100;
+
+  async function submeterCheckout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErro("");
+    setSucesso("");
+
+    if (carrinho.some((item) => item.negociavel || item.preco === null)) {
+      setErro("O carrinho contÃ©m produtos com preÃ§o por negociar. Aguarda a confirmaÃ§Ã£o do vendedor antes de avanÃ§ar para o pagamento. O carrinho foi preservado.");
+      return;
+    }
+
+    if (!metodoPagamento) {
+      setErro("Selecciona um mÃ©todo de pagamento para continuar.");
+      return;
+    }
+
+    setErro(
+      "O mÃ©todo seleccionado ainda nÃ£o estÃ¡ conectado ao sistema de pagamentos da AGROINOVA ANGOLA. A finalizaÃ§Ã£o de compras estarÃ¡ disponÃ­vel apÃ³s a integraÃ§Ã£o com a EMIS e os respectivos prestadores. O teu carrinho foi preservado."
+    );
+    return;
+
+    if (carrinho.length === 0) {
+      setErro("O carrinho estÃ¡ vazio.");
+      return;
+    }
+
+    if (carrinho.length > 50) {
+      setErro("O carrinho nÃ£o pode ultrapassar 50 produtos diferentes.");
+      return;
+    }
+
+    setASubmeter(true);
+
+    try {
+      const resposta = await fetch("/api/mercado/encomendas", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          itens: carrinho.map((item) => ({
+            product_id: item.id,
+            quantidade: item.quantidade,
+          })),
+          ...dados,
+        }),
+      });
+
+      const resultado = await resposta.json().catch(() => null);
+
+      if (!resposta.ok) {
+        if (resposta.status === 401) {
+          setErro("Inicia sessÃ£o para concluir a encomenda.");
+        } else {
+          setErro(
+            resultado?.erro ??
+            "NÃ£o foi possÃ­vel concluir a encomenda. Verifica os dados e tenta novamente."
+          );
+        }
+        return;
+      }
+
+      localStorage.removeItem(CHAVE_CARRINHO);
+      setCarrinho([]);
+      setSucesso("Encomenda criada com sucesso. A consultar as tuas encomendas...");
+
+      router.push("/mercado/encomendas");
+    } catch {
+      setErro("NÃ£o foi possÃ­vel contactar o servidor. Verifica a ligaÃ§Ã£o e tenta novamente.");
+    } finally {
+      setASubmeter(false);
+    }
+  }
+
+  if (!carregado) {
+    return (
+      <main className="mx-auto max-w-5xl px-4 py-12">
+        <p className="text-sm text-slate-600">A carregar o carrinho...</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-10">
+      <div className="mb-8">
+        <a
+          href="/mercado"
+          className="text-sm font-semibold text-green-800 hover:underline"
+        >
+          Voltar ao Mercado
+        </a>
+        <h1 className="mt-4 text-3xl font-bold text-slate-900">
+          Finalizar encomenda
+        </h1>
+        <p className="mt-2 text-slate-600">
+          Confirma os produtos e indica os dados necessÃ¡rios para a entrega.
+        </p>
+      </div>
+
+      {erro && (
+        <div
+          role="alert"
+          className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        >
+          {erro}
+          {erro.includes("Inicia sessÃ£o") && (
+            <a
+              href="/mercado/entrar"
+              className="ml-2 font-bold underline"
+            >
+              Iniciar sessÃ£o
+            </a>
+          )}
+        </div>
+      )}
+
+      {sucesso && (
+        <div
+          role="status"
+          className="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800"
+        >
+          {sucesso}
+        </div>
+      )}
+
+      {carrinho.length === 0 ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+          <h2 className="text-xl font-bold text-slate-900">
+            O teu carrinho estÃ¡ vazio
+          </h2>
+          <p className="mt-2 text-slate-600">
+            Adiciona produtos ao carrinho antes de finalizar a encomenda.
+          </p>
+          <a
+            href="/mercado"
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-green-700 px-6 py-3 font-bold text-white hover:bg-green-800"
+          >
+            Explorar produtos
+          </a>
+        </section>
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="space-y-8">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="mb-5 flex items-center justify-between gap-3">
+                <h2 className="text-xl font-bold text-slate-900">
+                  Produtos seleccionados
+                </h2>
+                <span className="text-sm text-slate-500">
+                  {totalArtigos} artigo(s)
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-200">
+                {carrinho.map((item) => (
+                  <article
+                    key={item.id}
+                    className="flex flex-col gap-4 py-5 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-slate-900">
+                        {item.nome}
+                      </h3>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {item.preco === null ? "A negociar" : formatarPreco(item.preco)} / {item.unidade}
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-slate-700">
+                        Indicativo: {item.preco === null ? "A aguardar confirmaÃ§Ã£o do vendedor" : formatarPreco(item.preco * item.quantidade)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <label className="sr-only" htmlFor={`quantidade-${item.id}`}>
+                        Quantidade de {item.nome}
+                      </label>
+                      <input
+                        id={`quantidade-${item.id}`}
+                        type="number"
+                        min="1"
+                        max="1000000"
+                        step="1"
+                        value={item.quantidade}
+                        onChange={(event) =>
+                          alterarQuantidade(item.id, Number(event.target.value))
+                        }
+                        className="min-h-11 w-24 rounded-lg border border-slate-300 px-3 text-center text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removerProduto(item.id)}
+                        className="min-h-11 rounded-lg border border-red-200 px-3 text-sm font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <form
+              id="formulario-checkout"
+              onSubmit={submeterCheckout}
+              className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+            >
+              <h2 className="mb-5 text-xl font-bold text-slate-900">
+                Dados de entrega
+              </h2>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label htmlFor="destinatario" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Nome do destinatÃ¡rio
+                  </label>
+                  <input
+                    id="destinatario"
+                    required
+                    minLength={3}
+                    maxLength={120}
+                    value={dados.destinatario}
+                    onChange={(event) => actualizarCampo("destinatario", event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-slate-300 px-4 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="Nome completo"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="telefone" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Telefone
+                  </label>
+                  <input
+                    id="telefone"
+                    type="tel"
+                    required
+                    minLength={5}
+                    maxLength={30}
+                    value={dados.telefone_entrega}
+                    onChange={(event) => actualizarCampo("telefone_entrega", event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-slate-300 px-4 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="Ex.: 923 000 000"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="provincia" className="mb-2 block text-sm font-semibold text-slate-700">
+                    ProvÃ­ncia
+                  </label>
+                  <input
+                    id="provincia"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={dados.provincia_entrega}
+                    onChange={(event) => actualizarCampo("provincia_entrega", event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-slate-300 px-4 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="ProvÃ­ncia de entrega"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="municipio" className="mb-2 block text-sm font-semibold text-slate-700">
+                    MunicÃ­pio
+                  </label>
+                  <input
+                    id="municipio"
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    value={dados.municipio_entrega}
+                    onChange={(event) => actualizarCampo("municipio_entrega", event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-slate-300 px-4 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="MunicÃ­pio"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="endereco" className="mb-2 block text-sm font-semibold text-slate-700">
+                    EndereÃ§o completo
+                  </label>
+                  <textarea
+                    id="endereco"
+                    required
+                    minLength={5}
+                    maxLength={300}
+                    rows={3}
+                    value={dados.endereco_entrega}
+                    onChange={(event) => actualizarCampo("endereco_entrega", event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="Rua, bairro, referÃªncia ou ponto de entrega"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="instrucoes" className="mb-2 block text-sm font-semibold text-slate-700">
+                    InstruÃ§Ãµes adicionais (opcional)
+                  </label>
+                  <textarea
+                    id="instrucoes"
+                    maxLength={1000}
+                    rows={3}
+                    value={dados.instrucoes_entrega}
+                    onChange={(event) => actualizarCampo("instrucoes_entrega", event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-green-700"
+                    placeholder="InformaÃ§Ãµes Ãºteis para a entrega"
+                  />
+                </div>
+              </div>
+              <section className="mt-8 border-t border-slate-200 pt-6">
+                <h2 className="text-xl font-bold text-slate-900">
+                  MÃ©todo de pagamento
+                </h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  Selecciona o mÃ©todo que pretendes utilizar para pagar a tua encomenda.
+                </p>
+
+                <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    aria-pressed={metodoPagamento === "multicaixa-express"}
+                    onClick={() => { setMetodoPagamento("multicaixa-express"); setModalidadeExpress("telemovel"); setErro(""); }}
+                    className={`flex min-h-36 flex-col items-center justify-center rounded-xl border p-3 text-center transition ${metodoPagamento === "multicaixa-express" ? "border-green-700 bg-green-50 ring-2 ring-green-700" : "border-slate-200 bg-white hover:border-green-600"}`}
+                  >
+                    <img src="/logos/multicaixa-express.jpg" alt="MULTICAIXA Express" className="mb-3 h-10 max-w-full object-contain" />
+                    <span className="text-sm font-semibold text-slate-900">MULTICAIXA Express</span>
+                    <span className="mt-2 text-xs font-semibold text-amber-700">IntegraÃ§Ã£o pendente</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={metodoPagamento === "visa"}
+                    onClick={() => { setMetodoPagamento("visa"); setModalidadeExpress(""); setErro(""); }}
+                    className={`flex min-h-36 flex-col items-center justify-center rounded-xl border p-3 text-center transition ${metodoPagamento === "visa" ? "border-green-700 bg-green-50 ring-2 ring-green-700" : "border-slate-200 bg-white hover:border-green-600"}`}
+                  >
+                    <span className="mb-3 text-3xl font-bold italic tracking-tight text-blue-800">VISA</span>
+                    <span className="text-sm font-semibold text-slate-900">CartÃ£o Visa</span>
+                    <span className="mt-2 text-xs font-semibold text-amber-700">IntegraÃ§Ã£o pendente</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={metodoPagamento === "mastercard"}
+                    onClick={() => { setMetodoPagamento("mastercard"); setModalidadeExpress(""); setErro(""); }}
+                    className={`flex min-h-36 flex-col items-center justify-center rounded-xl border p-3 text-center transition ${metodoPagamento === "mastercard" ? "border-green-700 bg-green-50 ring-2 ring-green-700" : "border-slate-200 bg-white hover:border-green-600"}`}
+                  >
+                    <img src="/logos/mastercard.png" alt="Mastercard" className="mb-3 h-10 max-w-full object-contain" />
+                    <span className="text-sm font-semibold text-slate-900">CartÃ£o Mastercard</span>
+                    <span className="mt-2 text-xs font-semibold text-amber-700">IntegraÃ§Ã£o pendente</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={metodoPagamento === "unitel-money"}
+                    onClick={() => { setMetodoPagamento("unitel-money"); setModalidadeExpress(""); setErro(""); }}
+                    className={`flex min-h-36 flex-col items-center justify-center rounded-xl border p-3 text-center transition ${metodoPagamento === "unitel-money" ? "border-green-700 bg-green-50 ring-2 ring-green-700" : "border-slate-200 bg-white hover:border-green-600"}`}
+                  >
+                    <img src="/logos/unitel-money.svg" alt="UNITEL Money" className="mb-3 h-12 max-w-full object-contain" />
+                    <span className="text-sm font-semibold text-slate-900">UNITEL Money</span>
+                    <span className="mt-2 text-xs font-semibold text-amber-700">IntegraÃ§Ã£o pendente</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={metodoPagamento === "referencia-multicaixa"}
+                    onClick={() => { setMetodoPagamento("referencia-multicaixa"); setModalidadeExpress(""); setErro(""); }}
+                    className={`flex min-h-36 flex-col items-center justify-center rounded-xl border p-3 text-center transition ${metodoPagamento === "referencia-multicaixa" ? "border-green-700 bg-green-50 ring-2 ring-green-700" : "border-slate-200 bg-white hover:border-green-600"}`}
+                  >
+                    <span className="mb-3 text-3xl font-bold text-slate-700">ATM</span>
+                    <span className="text-sm font-semibold text-slate-900">ReferÃªncia Multicaixa</span>
+                    <span className="mt-2 text-xs font-semibold text-amber-700">IntegraÃ§Ã£o pendente</span>
+                  </button>
+                </div>
+
+                {metodoPagamento === "multicaixa-express" && (
+                  <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4">
+                    <h3 className="font-bold text-slate-900">
+                      Como pretendes pagar com MULTICAIXA Express?
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Selecciona uma modalidade de pagamento.
+                    </p>
+
+                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                      <button type="button" aria-pressed={modalidadeExpress === "telemovel"} onClick={() => { setModalidadeExpress("telemovel"); setErro(""); }} className={`rounded-xl border bg-white p-3 text-sm font-semibold ${modalidadeExpress === "telemovel" ? "border-green-700 ring-2 ring-green-700" : "border-slate-300"}`}>
+                        NÃºmero de telemÃ³vel
+                      </button>
+                      <button type="button" aria-pressed={modalidadeExpress === "qr"} onClick={() => { setModalidadeExpress("qr"); setErro(""); }} className={`rounded-xl border bg-white p-3 text-sm font-semibold ${modalidadeExpress === "qr" ? "border-green-700 ring-2 ring-green-700" : "border-slate-300"}`}>
+                        QR Code
+                      </button>
+                      <button type="button" aria-pressed={modalidadeExpress === "iban"} onClick={() => { setModalidadeExpress("iban"); setErro(""); }} className={`rounded-xl border bg-white p-3 text-sm font-semibold ${modalidadeExpress === "iban" ? "border-green-700 ring-2 ring-green-700" : "border-slate-300"}`}>
+                        TransferÃªncia por IBAN
+                      </button>
+                    </div>
+
+                    {modalidadeExpress === "telemovel" && (
+                      <div className="mt-4">
+                        <label htmlFor="telefone-express" className="mb-2 block text-sm font-semibold text-slate-800">
+                          NÃºmero associado ao MULTICAIXA Express
+                        </label>
+                        <input id="telefone-express" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={telefoneExpress} onChange={(event) => setTelefoneExpress(event.target.value)} placeholder="+244 9XX XXX XXX" className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-slate-900 outline-none focus:border-green-700" />
+                        <p className="mt-2 text-xs text-slate-600">
+                          NÃ£o introduzas PIN nem cÃ³digos de autorizaÃ§Ã£o.
+                        </p>
+                      </div>
+                    )}
+
+                    {modalidadeExpress === "qr" && (
+                      <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                        O QR Code serÃ¡ gerado pelo sistema de pagamentos quando a integraÃ§Ã£o oficial estiver activa. Ainda nÃ£o Ã© possÃ­vel gerar um cÃ³digo vÃ¡lido.
+                      </p>
+                    )}
+
+                    {modalidadeExpress === "iban" && (
+                      <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                        Os dados bancÃ¡rios serÃ£o apresentados apÃ³s a configuraÃ§Ã£o e validaÃ§Ã£o do IBAN institucional da AGROINOVA ANGOLA.
+                      </p>
+                    )}
+
+                    <p className="mt-3 text-xs text-slate-500">
+                      Esta selecÃ§Ã£o nÃ£o efectua qualquer pagamento.
+                    </p>
+                  </div>
+                )}
+                {metodoPagamento === "unitel-money" && (
+                  <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4">
+                    <h3 className="font-bold text-slate-900">
+                      Pagamento por UNITEL Money
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Indica o nÃºmero de telemÃ³vel associado Ã  tua carteira UNITEL Money.
+                    </p>
+                    <label htmlFor="telefone-unitel" className="mb-2 mt-4 block text-sm font-semibold text-slate-800">
+                      NÃºmero UNITEL Money
+                    </label>
+                    <input
+                      id="telefone-unitel"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      maxLength={20}
+                      value={telefoneUnitel}
+                      onChange={(event) => setTelefoneUnitel(event.target.value)}
+                      placeholder="+244 9XX XXX XXX"
+                      className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-slate-900 outline-none focus:border-green-700"
+                    />
+                    <p className="mt-3 text-xs text-amber-800">
+                      A solicitaÃ§Ã£o de pagamento sÃ³ estarÃ¡ disponÃ­vel apÃ³s a integraÃ§Ã£o oficial com a UNITEL Money. Nunca introduzas o teu PIN.
+                    </p>
+                  </div>
+                )}
+
+                {metodoPagamento === "referencia-multicaixa" && (
+                  <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4">
+                    <h3 className="font-bold text-slate-900">
+                      Pagamento por ReferÃªncia Multicaixa
+                    </h3>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">
+                      ApÃ³s a integraÃ§Ã£o com o prestador de pagamentos, a AGROINOVA ANGOLA solicitarÃ¡ automaticamente a emissÃ£o dos dados de pagamento.
+                    </p>
+                    <div className="mt-4 space-y-3 rounded-lg border border-slate-200 bg-white p-4">
+                      <div>
+                        <span className="block text-xs text-slate-500">Entidade</span>
+                        <span className="text-sm font-semibold text-slate-800">A emitir pelo sistema de pagamentos</span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-slate-500">ReferÃªncia</span>
+                        <span className="text-sm font-semibold text-slate-800">A emitir pelo sistema de pagamentos</span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-slate-500">Valor</span>
+                        <span className="text-sm font-semibold text-slate-800">Calculado na criaÃ§Ã£o do pagamento</span>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-xs text-amber-800">
+                      Ainda nÃ£o Ã© possÃ­vel emitir uma referÃªncia vÃ¡lida. NÃ£o efectues transferÃªncias para referÃªncias fornecidas fora do sistema.
+                    </p>
+                  </div>
+                )}
+                <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+                  Podes seleccionar o mÃ©todo de pagamento e preencher os dados de entrega. A finalizaÃ§Ã£o da compra ficarÃ¡ disponÃ­vel quando a integraÃ§Ã£o com a EMIS e os respectivos prestadores estiver concluÃ­da.
+                </p>
+              </section>
+            </form>
+          </div>
+
+          <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 lg:sticky lg:top-6">
+            <h2 className="text-xl font-bold text-slate-900">
+              Resumo da encomenda
+            </h2>
+
+            <div className="mt-5 flex justify-between gap-4 text-sm text-slate-600">
+              <span>Produtos</span>
+              <span>{carrinho.length}</span>
+            </div>
+
+            <div className="mt-3 flex justify-between gap-4 text-sm text-slate-600">
+              <span>Quantidade total</span>
+              <span>{totalArtigos}</span>
+            </div>
+
+            <div className="my-5 border-t border-slate-200" />
+
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between gap-4 text-slate-600">
+                <span>Subtotal dos produtos</span>
+                <span className="font-medium text-slate-900">
+                  {formatarPreco(subtotalIndicativo)}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-4 text-slate-600">
+                <span>Desconto</span>
+                <span className="font-medium text-green-700">
+                  - {formatarPreco(descontoCalculado)}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-4 text-slate-600">
+                <span>
+                  Taxa do mÃ©todo
+                  {metodoPagamento ? ` (${taxaPagamentoPercentual}%)` : ""}
+                </span>
+                <span className="font-medium text-slate-900">
+                  {formatarPreco(taxaPagamentoCalculada)}
+                </span>
+              </div>
+
+              <div className="border-t border-slate-200 pt-4">
+                <div className="flex items-start justify-between gap-4">
+                  <span className="font-semibold text-slate-900">
+                    Total a pagar
+                  </span>
+                  <span className="text-right text-xl font-bold text-green-800">
+                    {formatarPreco(totalFinalIndicativo)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-xl bg-slate-50 p-3">
+                <p className="font-semibold text-slate-800">
+                  DistribuiÃ§Ã£o comercial indicativa
+                </p>
+                <div className="mt-2 flex justify-between gap-3 text-slate-600">
+                  <span>ComissÃ£o AGROINOVA ({CONFIGURACAO_CHECKOUT.comissaoAgroinovaPercentual}%)</span>
+                  <span>{formatarPreco(comissaoAgroinovaCalculada)}</span>
+                </div>
+                <div className="mt-2 flex justify-between gap-3 text-slate-600">
+                  <span>LÃ­quido estimado dos vendedores</span>
+                  <span>{formatarPreco(liquidoVendedoresIndicativo)}</span>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs leading-5 text-slate-500">
+              O valor apresentado Ã© indicativo. Os preÃ§os e o stock serÃ£o
+              novamente verificados pelo servidor ao criar a encomenda.
+              Os custos de entrega, se aplicÃ¡veis, serÃ£o confirmados no
+              processamento da encomenda.
+            </p>
+
+            <button
+              type="submit"
+              form="formulario-checkout"
+              disabled={aSubmeter || carrinho.length === 0 || carrinho.some((item) => item.negociavel || item.preco === null)}
+              className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-green-700 px-5 py-3 font-bold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {aSubmeter ? "A processar..." : carrinho.some((item) => item.negociavel || item.preco === null) ? "A aguardar preÃ§o do vendedor" : "Continuar para pagamento"}
+            </button>
+
+            <a
+              href="/mercado"
+              className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Continuar a comprar
+            </a>
+          </aside>
+        </div>
+      )}
+    </main>
+  );
+}
+
+
+========== app\api\mercado\encomendas\route.ts ==========
+
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { obterSupabaseAdmin } from "@/lib/supabase/admin";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type ItemCheckout = {
+  product_id: string;
+  quantidade: number;
+};
+
+type DadosCheckout = {
+  itens: ItemCheckout[];
+  destinatario: string;
+  telefone_entrega: string;
+  provincia_entrega: string;
+  municipio_entrega: string;
+  endereco_entrega: string;
+  instrucoes_entrega: string | null;
+};
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function erro(mensagem: string, status: number) {
+  return NextResponse.json({ erro: mensagem }, { status });
+}
+
+function texto(valor: unknown): string {
+  return typeof valor === "string" ? valor.trim() : "";
+}
+
+function validarCheckout(corpo: unknown):
+  | { valido: true; dados: DadosCheckout }
+  | { valido: false; mensagem: string } {
+  if (
+    typeof corpo !== "object" ||
+    corpo === null ||
+    Array.isArray(corpo)
+  ) {
+    return {
+      valido: false,
+      mensagem: "Os dados enviados sÃ£o invÃ¡lidos.",
+    };
+  }
+
+  const entrada = corpo as Record<string, unknown>;
+
+  if (
+    !Array.isArray(entrada.itens) ||
+    entrada.itens.length === 0 ||
+    entrada.itens.length > 50
+  ) {
+    return {
+      valido: false,
+      mensagem: "O carrinho deve conter entre 1 e 50 produtos.",
+    };
+  }
+
+  const itens: ItemCheckout[] = [];
+
+  for (const item of entrada.itens) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      Array.isArray(item)
+    ) {
+      return {
+        valido: false,
+        mensagem: "Um dos artigos do carrinho Ã© invÃ¡lido.",
+      };
+    }
+
+    const registo = item as Record<string, unknown>;
+    const productId = texto(registo.product_id);
+    const quantidade = registo.quantidade;
+
+    if (!UUID_REGEX.test(productId)) {
+      return {
+        valido: false,
+        mensagem: "Um dos produtos possui um identificador invÃ¡lido.",
+      };
+    }
+
+    if (
+      typeof quantidade !== "number" ||
+      !Number.isFinite(quantidade) ||
+      quantidade <= 0 ||
+      quantidade > 1_000_000
+    ) {
+      return {
+        valido: false,
+        mensagem: "Indica quantidades vÃ¡lidas para todos os produtos.",
+      };
+    }
+
+    itens.push({
+      product_id: productId,
+      quantidade,
+    });
+  }
+
+  const ids = itens.map((item) => item.product_id);
+
+  if (new Set(ids).size !== ids.length) {
+    return {
+      valido: false,
+      mensagem: "O carrinho contÃ©m produtos repetidos.",
+    };
+  }
+
+  const destinatario = texto(entrada.destinatario);
+  const telefone = texto(entrada.telefone_entrega);
+  const provincia = texto(entrada.provincia_entrega);
+  const municipio = texto(entrada.municipio_entrega);
+  const endereco = texto(entrada.endereco_entrega);
+  const instrucoes = texto(entrada.instrucoes_entrega);
+
+  if (
+    destinatario.length < 3 ||
+    destinatario.length > 120 ||
+    telefone.length < 5 ||
+    telefone.length > 30 ||
+    provincia.length < 2 ||
+    provincia.length > 80 ||
+    municipio.length < 2 ||
+    municipio.length > 100 ||
+    endereco.length < 5 ||
+    endereco.length > 300 ||
+    instrucoes.length > 1000
+  ) {
+    return {
+      valido: false,
+      mensagem:
+        "Verifica os dados de entrega. Existem campos vazios ou com tamanho invÃ¡lido.",
+    };
+  }
+
+  return {
+    valido: true,
+    dados: {
+      itens,
+      destinatario,
+      telefone_entrega: telefone,
+      provincia_entrega: provincia,
+      municipio_entrega: municipio,
+      endereco_entrega: endereco,
+      instrucoes_entrega: instrucoes || null,
+    },
+  };
+}
+
+export async function GET() {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: erroAutenticacao,
+    } = await supabase.auth.getUser();
+
+    if (erroAutenticacao || !user) {
+      return erro("Inicia sessÃ£o para consultar as encomendas.", 401);
+    }
+
+    const consultaCompras = supabase
+      .from("mercado_encomendas")
+      .select("*, itens:mercado_encomenda_itens(*)")
+      .eq("comprador_id", user.id)
+      .order("criado_em", { ascending: false });
+
+    const { data: perfilVendedor, error: erroPerfil } = await supabase
+      .from("mercado_vendedores")
+      .select("id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (erroPerfil) {
+      console.error(
+        "Erro ao consultar o perfil de vendedor:",
+        erroPerfil.message,
+      );
+      return erro("NÃ£o foi possÃ­vel consultar as encomendas.", 500);
+    }
+
+    const consultaVendas = perfilVendedor
+      ? supabase
+          .from("mercado_encomendas")
+          .select("*, itens:mercado_encomenda_itens(*)")
+          .eq("vendedor_id", perfilVendedor.id)
+          .order("criado_em", { ascending: false })
+      : null;
+
+    const [resultadoCompras, resultadoVendas] = await Promise.all([
+      consultaCompras,
+      consultaVendas,
+    ]);
+
+    if (resultadoCompras.error || resultadoVendas?.error) {
+      console.error(
+        "Erro ao consultar encomendas:",
+        resultadoCompras.error?.message ??
+          resultadoVendas?.error?.message,
+      );
+      return erro("NÃ£o foi possÃ­vel carregar as encomendas.", 500);
+    }
+
+    const encomendasPorId = new Map<string, Record<string, unknown>>();
+
+    for (const encomenda of resultadoCompras.data ?? []) {
+      encomendasPorId.set(encomenda.id, {
+        ...encomenda,
+        papel: "comprador",
+      });
+    }
+
+    for (const encomenda of resultadoVendas?.data ?? []) {
+      encomendasPorId.set(encomenda.id, {
+        ...encomenda,
+        papel:
+          encomenda.comprador_id === user.id
+            ? "comprador"
+            : "vendedor",
+      });
+    }
+
+    const encomendas = [...encomendasPorId.values()].sort(
+      (a, b) =>
+        new Date(String(b.criado_em)).getTime() -
+        new Date(String(a.criado_em)).getTime(),
+    );
+
+    return NextResponse.json(
+      { encomendas },
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0",
+        },
+      },
+    );
+  } catch (error) {
+    console.error("Erro inesperado ao consultar encomendas:", error);
+    return erro("Ocorreu um erro ao carregar as encomendas.", 500);
+  }
+}
+export async function PATCH(request: Request) {
+  try {
+    let corpo: unknown;
+
+    try {
+      corpo = await request.json();
+    } catch {
+      return erro("O conteÃºdo enviado nÃ£o Ã© um JSON vÃ¡lido.", 400);
+    }
+
+    if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) {
+      return erro("Dados da encomenda invÃ¡lidos.", 400);
+    }
+
+    const entrada = corpo as Record<string, unknown>;
+    const encomendaId = texto(entrada.encomenda_id);
+    const novoEstado = texto(entrada.estado);
+
+    if (!UUID_REGEX.test(encomendaId)) {
+      return erro("Identificador da encomenda invÃ¡lido.", 400);
+    }
+
+    const transicoes: Record<string, string> = {
+      pago: "em_preparacao",
+      em_preparacao: "enviado",
+      enviado: "entregue",
+    };
+
+    if (!Object.values(transicoes).includes(novoEstado)) {
+      return erro("TransiÃ§Ã£o de estado nÃ£o permitida.", 400);
+    }
+
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: erroAutenticacao,
+    } = await supabase.auth.getUser();
+
+    if (erroAutenticacao || !user) {
+      return erro("Inicia sessÃ£o para gerir as encomendas.", 401);
+    }
+
+    const { data: perfilVendedor, error: erroPerfil } = await supabase
+      .from("mercado_vendedores")
+      .select("id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (erroPerfil) {
+      console.error("Erro ao validar vendedor:", erroPerfil.message);
+      return erro("NÃ£o foi possÃ­vel validar o perfil de vendedor.", 500);
+    }
+
+    if (!perfilVendedor) {
+      return erro("NÃ£o tens um perfil de vendedor activo.", 403);
+    }
+
+    const admin = obterSupabaseAdmin();
+
+    const { data: encomenda, error: erroConsulta } = await admin
+      .from("mercado_encomendas")
+      .select("id, vendedor_id, estado, estado_pagamento, stock_reposto")
+      .eq("id", encomendaId)
+      .maybeSingle();
+
+    if (erroConsulta) {
+      console.error("Erro ao consultar encomenda:", erroConsulta.message);
+      return erro("NÃ£o foi possÃ­vel consultar a encomenda.", 500);
+    }
+
+    if (!encomenda || encomenda.vendedor_id !== perfilVendedor.id) {
+      return erro("NÃ£o tens autorizaÃ§Ã£o para gerir esta encomenda.", 403);
+    }
+
+    if (encomenda.estado_pagamento !== "pago") {
+      return erro("SÃ³ podes gerir encomendas com pagamento confirmado.", 409);
+    }
+
+    if (encomenda.stock_reposto) {
+      return erro("Esta encomenda jÃ¡ nÃ£o tem uma reserva de stock vÃ¡lida.", 409);
+    }
+
+    const estadoEsperado = transicoes[encomenda.estado];
+
+    if (!estadoEsperado || estadoEsperado !== novoEstado) {
+      return erro("Esta alteraÃ§Ã£o nÃ£o corresponde Ã  prÃ³xima etapa da encomenda.", 409);
+    }
+
+    const { data: actualizada, error: erroActualizacao } = await admin
+      .from("mercado_encomendas")
+      .update({
+        estado: novoEstado,
+        atualizado_em: new Date().toISOString(),
+      })
+      .eq("id", encomendaId)
+      .eq("vendedor_id", perfilVendedor.id)
+      .eq("estado", encomenda.estado)
+      .eq("estado_pagamento", "pago")
+      .eq("stock_reposto", false)
+      .select("id, estado")
+      .maybeSingle();
+
+    if (erroActualizacao) {
+      console.error("Erro ao actualizar encomenda:", erroActualizacao.message);
+      return erro("NÃ£o foi possÃ­vel actualizar o estado da encomenda.", 500);
+    }
+
+    if (!actualizada) {
+      return erro("A encomenda foi alterada entretanto. Actualiza a pÃ¡gina.", 409);
+    }
+
+    return NextResponse.json({
+      mensagem: "Estado da encomenda actualizado com sucesso.",
+      encomenda: actualizada,
+    });
+  } catch (error) {
+    console.error("Erro inesperado ao gerir encomenda:", error);
+    return erro("Ocorreu um erro ao actualizar a encomenda.", 500);
+  }
+}
+export async function POST(request: Request) {
+  try {
+    let corpo: unknown;
+
+    try {
+      corpo = await request.json();
+    } catch {
+      return erro("O conteÃºdo enviado nÃ£o Ã© um JSON vÃ¡lido.", 400);
+    }
+
+    const validacao = validarCheckout(corpo);
+
+    if (!validacao.valido) {
+      return erro(validacao.mensagem, 400);
+    }
+
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: erroAutenticacao,
+    } = await supabase.auth.getUser();
+
+    if (erroAutenticacao || !user) {
+      return erro("Inicia sessÃ£o para efectuar uma encomenda.", 401);
+    }
+
+    const admin = obterSupabaseAdmin();
+
+    const clienteRpc = admin as unknown as {
+      rpc: (
+        nome: string,
+        parametros: {
+          p_comprador_id: string;
+          p_itens: ItemCheckout[];
+          p_destinatario: string;
+          p_telefone_entrega: string;
+          p_provincia_entrega: string;
+          p_municipio_entrega: string;
+          p_endereco_entrega: string;
+          p_instrucoes_entrega: string | null;
+        },
+      ) => PromiseLike<{
+        data: unknown;
+        error: { message: string } | null;
+      }>;
+    };
+
+    const { data, error } = await clienteRpc.rpc(
+      "criar_checkout_mercado",
+      {
+        p_comprador_id: user.id,
+        p_itens: validacao.dados.itens,
+        p_destinatario: validacao.dados.destinatario,
+        p_telefone_entrega: validacao.dados.telefone_entrega,
+        p_provincia_entrega: validacao.dados.provincia_entrega,
+        p_municipio_entrega: validacao.dados.municipio_entrega,
+        p_endereco_entrega: validacao.dados.endereco_entrega,
+        p_instrucoes_entrega: validacao.dados.instrucoes_entrega,
+      },
+    );
+
+    if (error) {
+      console.error(
+        "Erro ao criar encomenda no Mercado:",
+        error.message,
+      );
+
+      const mensagem = error.message.toLowerCase();
+
+      if (
+        mensagem.includes("indisponÃ­veis") ||
+        mensagem.includes("stock suficiente") ||
+        mensagem.includes("sem preÃ§o fixo")
+      ) {
+        return erro(
+          "Um ou mais produtos jÃ¡ nÃ£o estÃ£o disponÃ­veis ou nÃ£o tÃªm stock suficiente. Actualiza o carrinho.",
+          409,
+        );
+      }
+
+      if (
+        mensagem.includes("carrinho") ||
+        mensagem.includes("quantidades") ||
+        mensagem.includes("identificadores") ||
+        mensagem.includes("dados obrigatÃ³rios")
+      ) {
+        return erro(
+          "NÃ£o foi possÃ­vel validar os produtos ou os dados de entrega.",
+          400,
+        );
+      }
+
+      return erro(
+        "NÃ£o foi possÃ­vel concluir a encomenda. Tenta novamente.",
+        500,
+      );
+    }
+
+    return NextResponse.json(
+      {
+        mensagem: "Encomenda criada com sucesso.",
+        resultado: data,
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error("Erro inesperado no checkout do Mercado:", error);
+
+    return erro(
+      "Ocorreu um erro inesperado ao criar a encomenda.",
+      500,
+    );
+  }
+}
+
+========== app\mercado\encomendas\page.tsx ==========
+
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  LoaderCircle,
+  MapPin,
+  Package,
+  RefreshCw,
+  ShoppingBag,
+  Store,
+  Truck,
+  XCircle,
+} from "lucide-react";
+
+type ItemEncomenda = {
+  id: string;
+  nome_produto: string;
+  unidade: string;
+  quantidade: number;
+  preco_unitario: number;
+  subtotal: number;
+};
+
+type Encomenda = {
+  id: string;
+  grupo_compra_id: string;
+  comprador_id: string;
+  vendedor_id: string;
+  destinatario: string;
+  telefone_entrega: string;
+  provincia_entrega: string;
+  municipio_entrega: string;
+  endereco_entrega: string;
+  subtotal: number;
+  custo_entrega: number;
+  total: number;
+  moeda: string;
+  estado: string;
+  estado_pagamento: string;
+  metodo_pagamento: string;
+  criado_em: string;
+  itens: ItemEncomenda[];
+  papel: "comprador" | "vendedor";
+};
+
+type Separador = "todas" | "compras" | "vendas";
+
+const estados: Record<
+  string,
+  { titulo: string; classe: string; descricao: string }
+> = {
+  aguardando_pagamento: {
+    titulo: "A aguardar pagamento",
+    classe: "bg-amber-50 text-amber-800 ring-amber-200",
+    descricao: "A encomenda aguarda confirmaÃ§Ã£o do pagamento.",
+  },
+  pago: {
+    titulo: "Pago",
+    classe: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+    descricao: "O pagamento foi confirmado.",
+  },
+  em_preparacao: {
+    titulo: "Em preparaÃ§Ã£o",
+    classe: "bg-blue-50 text-blue-800 ring-blue-200",
+    descricao: "O vendedor estÃ¡ a preparar os produtos.",
+  },
+  enviado: {
+    titulo: "Enviado",
+    classe: "bg-indigo-50 text-indigo-800 ring-indigo-200",
+    descricao: "A encomenda foi enviada.",
+  },
+  entregue: {
+    titulo: "Entregue",
+    classe: "bg-green-50 text-green-800 ring-green-200",
+    descricao: "A encomenda foi entregue.",
+  },
+  cancelado: {
+    titulo: "Cancelado",
+    classe: "bg-red-50 text-red-800 ring-red-200",
+    descricao: "Esta encomenda foi cancelada.",
+  },
+};
+
+function formatarPreco(valor: number | string | null | undefined) {
+  const numero = Number(valor ?? 0);
+
+  return `${new Intl.NumberFormat("pt-PT", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number.isFinite(numero) ? numero : 0)} Kz`;
+}
+
+function formatarData(valor: string) {
+  const data = new Date(valor);
+
+  if (Number.isNaN(data.getTime())) return "Data indisponÃ­vel";
+
+  return data.toLocaleDateString("pt-PT", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function formatarEstado(valor: string) {
+  return estados[valor] ?? {
+    titulo: valor.replaceAll("_", " "),
+    classe: "bg-slate-100 text-slate-700 ring-slate-200",
+    descricao: "Estado actual da encomenda.",
+  };
+}
+
+export default function EncomendasPage() {
+  const [encomendas, setEncomendas] = useState<Encomenda[]>([]);
+  const [separador, setSeparador] = useState<Separador>("todas");
+  const [carregando, setCarregando] = useState(true);
+  const [actualizando, setActualizando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [erroAcao, setErroAcao] = useState("");
+  const [actualizandoEncomendaId, setActualizandoEncomendaId] = useState("");
+
+  const carregarEncomendas = useCallback(async (silencioso = false) => {
+    if (silencioso) {
+      setActualizando(true);
+    } else {
+      setCarregando(true);
+    }
+
+    setErro("");
+
+    try {
+      const resposta = await fetch("/api/mercado/encomendas", {
+        method: "GET",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+
+      const resultado = await resposta.json();
+
+      if (!resposta.ok) {
+        throw new Error(
+          resultado.erro || "NÃ£o foi possÃ­vel carregar as encomendas.",
+        );
+      }
+
+      setEncomendas(
+        Array.isArray(resultado.encomendas)
+          ? resultado.encomendas
+          : [],
+      );
+    } catch (erroConsulta) {
+      setErro(
+        erroConsulta instanceof Error
+          ? erroConsulta.message
+          : "Ocorreu um erro ao carregar as encomendas.",
+      );
+    } finally {
+      setCarregando(false);
+      setActualizando(false);
+    }
+  }, []);
+
+  const actualizarEstado = async (
+    encomenda: Encomenda,
+    novoEstado: string,
+  ) => {
+    setActualizandoEncomendaId(encomenda.id);
+    setErroAcao("");
+
+    try {
+      const resposta = await fetch("/api/mercado/encomendas", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          encomenda_id: encomenda.id,
+          estado: novoEstado,
+        }),
+      });
+
+      const resultado = await resposta.json();
+
+      if (!resposta.ok) {
+        throw new Error(
+          resultado.erro || "NÃ£o foi possÃ­vel actualizar a encomenda.",
+        );
+      }
+
+      await carregarEncomendas(true);
+    } catch (erroActualizacao) {
+      setErroAcao(
+        erroActualizacao instanceof Error
+          ? erroActualizacao.message
+          : "Ocorreu um erro ao actualizar a encomenda.",
+      );
+    } finally {
+      setActualizandoEncomendaId("");
+    }
+  };
+  useEffect(() => {
+    void carregarEncomendas();
+  }, [carregarEncomendas]);
+
+  const compras = useMemo(
+    () => encomendas.filter((item) => item.papel === "comprador"),
+    [encomendas],
+  );
+
+  const vendas = useMemo(
+    () => encomendas.filter((item) => item.papel === "vendedor"),
+    [encomendas],
+  );
+
+  const lista = useMemo(() => {
+    if (separador === "compras") return compras;
+    if (separador === "vendas") return vendas;
+    return encomendas;
+  }, [separador, compras, vendas, encomendas]);
+
+  const totalCompras = compras.reduce(
+    (soma, item) => soma + Number(item.total || 0),
+    0,
+  );
+
+  const pendentes = vendas.filter(
+    (item) =>
+      item.estado === "aguardando_pagamento" ||
+      item.estado === "em_preparacao",
+  ).length;
+
+  return (
+    <main className="min-h-screen bg-[#f5f8f5] pb-16">
+      <div className="border-b border-emerald-100 bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+          <Link
+            href="/mercado"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-emerald-700"
+          >
+            <ArrowLeft size={17} />
+            Voltar ao Mercado
+          </Link>
+
+          <div className="mt-7 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
+                AGROINOVA ANGOLA Â· MERCADO
+              </p>
+              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#17221b] sm:text-4xl">
+                As minhas encomendas
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
+                Acompanha as tuas compras, gere as vendas e consulta o estado
+                de cada encomenda num Ãºnico lugar.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void carregarEncomendas(true)}
+              disabled={carregando || actualizando}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-sm font-bold text-emerald-800 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw
+                size={16}
+                className={actualizando ? "animate-spin" : ""}
+              />
+              Actualizar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <section className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-500">
+                Total de encomendas
+              </span>
+              <span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
+                <Package size={19} />
+              </span>
+            </div>
+            <p className="mt-4 text-3xl font-extrabold tabular-nums text-[#17221b]">
+              {encomendas.length}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              Compras e vendas registadas
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-500">
+                As minhas compras
+              </span>
+              <span className="rounded-xl bg-blue-50 p-2.5 text-blue-700">
+                <ShoppingBag size={19} />
+              </span>
+            </div>
+            <p className="mt-4 text-3xl font-extrabold tabular-nums text-[#17221b]">
+              {compras.length}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              Encomendas efectuadas
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-500">
+                As minhas vendas
+              </span>
+              <span className="rounded-xl bg-violet-50 p-2.5 text-violet-700">
+                <Store size={19} />
+              </span>
+            </div>
+            <p className="mt-4 text-3xl font-extrabold tabular-nums text-[#17221b]">
+              {vendas.length}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              Encomendas dos clientes
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-500">
+                Vendas por acompanhar
+              </span>
+              <span className="rounded-xl bg-amber-50 p-2.5 text-amber-700">
+                <Clock3 size={19} />
+              </span>
+            </div>
+            <p className="mt-4 text-3xl font-extrabold tabular-nums text-[#17221b]">
+              {pendentes}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              Vendas pendentes de pagamento ou preparaÃ§Ã£o
+            </p>
+          </div>
+        </section>
+
+        <section className="mt-5 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-6">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            Volume das minhas compras
+          </p>
+          <p className="mt-2 text-2xl font-extrabold tracking-tight text-[#166534] sm:text-3xl">
+            {formatarPreco(totalCompras)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Valor total das encomendas em que Ã©s o comprador.
+          </p>
+        </section>
+
+        <section className="mt-9">
+          <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-xl font-extrabold text-[#17221b]">
+                HistÃ³rico de encomendas
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Consulta os artigos, valores e estados de cada operaÃ§Ã£o.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["todas", "Todas", encomendas.length],
+                  ["compras", "Compras", compras.length],
+                  ["vendas", "Vendas", vendas.length],
+                ] as const
+              ).map(([valor, titulo, quantidade]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  onClick={() => setSeparador(valor)}
+                  className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+                    separador === valor
+                      ? "bg-[#166534] text-white shadow-sm"
+                      : "border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+                  }`}
+                >
+                  {titulo}
+                  <span
+                    className={`ml-2 rounded-lg px-1.5 py-0.5 text-xs ${
+                      separador === valor
+                        ? "bg-white/15 text-white"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {quantidade}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {carregando ? (
+            <div className="flex min-h-64 flex-col items-center justify-center text-center">
+              <LoaderCircle
+                size={34}
+                className="animate-spin text-emerald-700"
+              />
+              <p className="mt-4 text-sm font-semibold text-slate-600">
+                A carregar as tuas encomendas...
+              </p>
+            </div>
+          ) : erro ? (
+            <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
+              <XCircle className="mx-auto text-red-600" size={30} />
+              <p className="mt-3 font-bold text-red-800">
+                NÃ£o foi possÃ­vel carregar os dados
+              </p>
+              <p className="mt-1 text-sm text-red-700">{erro}</p>
+              <button
+                type="button"
+                onClick={() => void carregarEncomendas()}
+                className="mt-4 rounded-xl bg-red-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-800"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          ) : lista.length === 0 ? (
+            <div className="mt-6 rounded-2xl border border-dashed border-emerald-200 bg-white px-5 py-14 text-center">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+                {separador === "vendas" ? (
+                  <Store size={29} />
+                ) : (
+                  <ShoppingBag size={29} />
+                )}
+              </div>
+              <h3 className="mt-5 text-lg font-extrabold text-[#17221b]">
+                {separador === "vendas"
+                  ? "Ainda nÃ£o recebeste encomendas"
+                  : separador === "compras"
+                    ? "Ainda nÃ£o efectuaste compras"
+                    : "Ainda nÃ£o tens encomendas"}
+              </h3>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+                Quando realizares uma compra ou receberes uma encomenda como
+                vendedor, os respectivos registos aparecerÃ£o aqui.
+              </p>
+              <Link
+                href="/mercado"
+                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#166534] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#14532d]"
+              >
+                Explorar o Mercado
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {lista.map((encomenda) => {
+                const estado = formatarEstado(encomenda.estado);
+                const proximaAcao =
+                  encomenda.estado === "pago"
+                    ? { valor: "em_preparacao", titulo: "Iniciar preparaÃ§Ã£o" }
+                    : encomenda.estado === "em_preparacao"
+                      ? { valor: "enviado", titulo: "Marcar como enviado" }
+                      : encomenda.estado === "enviado"
+                        ? { valor: "entregue", titulo: "Confirmar entrega" }
+                        : null;
+                const pagamentoPendente =
+                  encomenda.estado_pagamento === "demonstracao_pendente" ||
+                  encomenda.estado_pagamento === "pendente";
+
+                return (
+                  <article
+                    key={encomenda.id}
+                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-emerald-200 hover:shadow-md"
+                  >
+                    <div className="flex flex-col gap-4 border-b border-slate-100 bg-[#fbfdfb] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-bold text-[#17221b]">
+                            #{encomenda.id.slice(0, 8).toUpperCase()}
+                          </span>
+                          <span
+                            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${estado.classe}`}
+                          >
+                            {estado.titulo}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                          <span className="inline-flex items-center gap-1.5">
+                            <CalendarDays size={14} />
+                            {formatarData(encomenda.criado_em)}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            {encomenda.papel === "comprador" ? (
+                              <ShoppingBag size={14} />
+                            ) : (
+                              <Store size={14} />
+                            )}
+                            {encomenda.papel === "comprador"
+                              ? "Compra"
+                              : "Venda"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="sm:text-right">
+                        <p className="text-xs font-medium text-slate-400">
+                          Total da encomenda
+                        </p>
+                        <p className="mt-1 text-xl font-extrabold text-[#166534]">
+                          {formatarPreco(encomenda.total)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[1fr_280px]">
+                      <div className="min-w-0">
+                        <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">
+                          Artigos da encomenda
+                        </p>
+
+                        <div className="space-y-3">
+                          {(encomenda.itens ?? []).map((item) => (
+                            <div
+                              key={item.id}
+                              className="flex items-start justify-between gap-4"
+                            >
+                              <div className="min-w-0">
+                                <p className="break-words text-sm font-bold text-slate-800">
+                                  {item.nome_produto}
+                                </p>
+                                <p className="mt-1 text-xs text-slate-500">
+                                  {item.quantidade} {item.unidade} Ã—{" "}
+                                  {formatarPreco(item.preco_unitario)}
+                                </p>
+                              </div>
+                              <p className="shrink-0 text-sm font-bold text-slate-700">
+                                {formatarPreco(item.subtotal)}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="mt-5 border-t border-slate-100 pt-4">
+                          <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                            <MapPin size={14} />
+                            Entrega
+                          </p>
+                          <p className="mt-2 text-sm font-semibold text-slate-700">
+                            {encomenda.destinatario}
+                          </p>
+                          <p className="mt-1 text-sm text-slate-500">
+                            {encomenda.endereco_entrega},{" "}
+                            {encomenda.municipio_entrega},{" "}
+                            {encomenda.provincia_entrega}
+                          </p>
+                        </div>
+                      </div>
+
+                      <aside className="rounded-xl border border-slate-100 bg-[#f8faf8] p-4">
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                          Resumo
+                        </p>
+
+                        <div className="mt-4 space-y-3 text-sm">
+                          <div className="flex justify-between gap-3 text-slate-500">
+                            <span>Subtotal</span>
+                            <span className="font-semibold text-slate-700">
+                              {formatarPreco(encomenda.subtotal)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-3 text-slate-500">
+                            <span>Entrega</span>
+                            <span className="font-semibold text-slate-700">
+                              {formatarPreco(encomenda.custo_entrega)}
+                            </span>
+                          </div>
+                          <div className="border-t border-slate-200 pt-3">
+                            <div className="flex justify-between gap-3">
+                              <span className="font-bold text-slate-700">
+                                Total
+                              </span>
+                              <span className="font-extrabold text-[#166534]">
+                                {formatarPreco(encomenda.total)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-5 rounded-xl border border-slate-200 bg-white p-3">
+                          <p className="text-xs font-bold text-slate-600">
+                            Estado do pagamento
+                          </p>
+                          <p className="mt-1 text-sm font-semibold text-slate-800">
+                            {encomenda.estado_pagamento.replaceAll("_", " ")}
+                          </p>
+                          {pagamentoPendente && (
+                            <p className="mt-2 text-xs leading-5 text-amber-700">
+                              Pagamento de demonstraÃ§Ã£o pendente. Ainda nÃ£o
+                              foi recebido qualquer pagamento real.
+                            </p>
+                          )}
+                          {encomenda.estado_pagamento === "pago" && (
+                            <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                              <CheckCircle2 size={14} />
+                              Pagamento confirmado
+                            </p>
+                          )}
+                        </div>
+
+                        <p className="mt-4 text-xs leading-5 text-slate-500">
+                          {estado.descricao}
+                        </p>
+                      </aside>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-6">
+                      <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+                        {encomenda.estado === "entregue" ? (
+                          <CheckCircle2 size={15} className="text-emerald-600" />
+                        ) : encomenda.estado === "enviado" ? (
+                          <Truck size={15} className="text-blue-600" />
+                        ) : encomenda.estado === "cancelado" ? (
+                          <XCircle size={15} className="text-red-600" />
+                        ) : (
+                          <Clock3 size={15} className="text-amber-600" />
+                        )}
+                        {estado.titulo}
+                      </span>
+                      <Link
+                        href="/mercado"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 transition hover:text-emerald-600"
+                      >
+                        Voltar ao Mercado
+                        <ArrowRight size={14} />
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+========== supabase\migrations\20261213_mercado_checkout.sql ==========
+
+-- AGROINOVA ANGOLA
+-- Checkout transaccional do Mercado.
+-- Uma encomenda por vendedor, por compra.
+
+CREATE OR REPLACE FUNCTION public.criar_checkout_mercado(
+    p_comprador_id UUID,
+    p_itens JSONB,
+    p_destinatario TEXT,
+    p_telefone_entrega TEXT,
+    p_provincia_entrega TEXT,
+    p_municipio_entrega TEXT,
+    p_endereco_entrega TEXT,
+    p_instrucoes_entrega TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_grupo_compra_id UUID := gen_random_uuid();
+    v_produto_id UUID;
+    v_vendedor_id UUID;
+    v_encomenda_id UUID;
+    v_subtotal NUMERIC(14,2);
+    v_resultado JSONB := '[]'::JSONB;
+    v_total_itens INTEGER;
+    v_total_produtos INTEGER;
+BEGIN
+    IF p_comprador_id IS NULL THEN
+        RAISE EXCEPTION 'Comprador invÃ¡lido.';
+    END IF;
+
+    IF p_itens IS NULL
+       OR jsonb_typeof(p_itens) <> 'array'
+       OR jsonb_array_length(p_itens) = 0 THEN
+        RAISE EXCEPTION 'O carrinho estÃ¡ vazio.';
+    END IF;
+
+    IF NULLIF(TRIM(p_destinatario), '') IS NULL
+       OR NULLIF(TRIM(p_telefone_entrega), '') IS NULL
+       OR NULLIF(TRIM(p_provincia_entrega), '') IS NULL
+       OR NULLIF(TRIM(p_municipio_entrega), '') IS NULL
+       OR NULLIF(TRIM(p_endereco_entrega), '') IS NULL THEN
+        RAISE EXCEPTION 'Preencha todos os dados obrigatÃ³rios de entrega.';
+    END IF;
+
+    SELECT COUNT(*), COUNT(DISTINCT x.product_id)
+    INTO v_total_itens, v_total_produtos
+    FROM jsonb_to_recordset(p_itens)
+        AS x(product_id UUID, quantidade NUMERIC);
+
+    IF v_total_itens = 0 OR v_total_itens <> v_total_produtos THEN
+        RAISE EXCEPTION 'Existem produtos repetidos ou invÃ¡lidos no carrinho.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM jsonb_to_recordset(p_itens)
+            AS x(product_id UUID, quantidade NUMERIC)
+        WHERE x.product_id IS NULL
+           OR x.quantidade IS NULL
+           OR x.quantidade <= 0
+    ) THEN
+        RAISE EXCEPTION 'Existem quantidades ou identificadores invÃ¡lidos.';
+    END IF;
+
+    -- Bloqueia os produtos numa ordem estÃ¡vel para evitar
+    -- conflitos entre compras simultÃ¢neas.
+    FOR v_produto_id IN
+        SELECT p.id
+        FROM public.mercado_produtos p
+        WHERE p.id IN (
+            SELECT x.product_id
+            FROM jsonb_to_recordset(p_itens)
+                AS x(product_id UUID, quantidade NUMERIC)
+        )
+        ORDER BY p.id
+        FOR UPDATE
+    LOOP
+        NULL;
+    END LOOP;
+
+    -- Confirma que todos os produtos existem, estÃ£o aprovados,
+    -- tÃªm preÃ§o fixo e pertencem a vendedores activos.
+    IF (
+        SELECT COUNT(*)
+        FROM jsonb_to_recordset(p_itens)
+            AS x(product_id UUID, quantidade NUMERIC)
+        JOIN public.mercado_produtos p
+            ON p.id = x.product_id
+        JOIN public.mercado_vendedores v
+            ON v.id = p.vendedor_id
+        WHERE p.estado = 'aprovado'
+          AND p.preco IS NOT NULL
+          AND p.preco >= 0
+          AND p.preco_negociavel = FALSE
+          AND p.quantidade >= x.quantidade
+          AND v.estado = 'ativo'
+    ) <> v_total_itens THEN
+        RAISE EXCEPTION 'Um ou mais produtos estÃ£o indisponÃ­veis, sem preÃ§o fixo ou sem stock suficiente.';
+    END IF;
+
+    -- Cria uma encomenda independente por vendedor.
+    FOR v_vendedor_id, v_subtotal IN
+        SELECT
+            p.vendedor_id,
+            ROUND(SUM(p.preco * x.quantidade), 2)
+        FROM jsonb_to_recordset(p_itens)
+            AS x(product_id UUID, quantidade NUMERIC)
+        JOIN public.mercado_produtos p
+            ON p.id = x.product_id
+        GROUP BY p.vendedor_id
+        ORDER BY p.vendedor_id
+    LOOP
+        INSERT INTO public.mercado_encomendas (
+            grupo_compra_id,
+            comprador_id,
+            vendedor_id,
+            destinatario,
+            telefone_entrega,
+            provincia_entrega,
+            municipio_entrega,
+            endereco_entrega,
+            instrucoes_entrega,
+            subtotal,
+            custo_entrega,
+            total,
+            moeda,
+            estado,
+            metodo_pagamento,
+            estado_pagamento
+        )
+        VALUES (
+            v_grupo_compra_id,
+            p_comprador_id,
+            v_vendedor_id,
+            TRIM(p_destinatario),
+            TRIM(p_telefone_entrega),
+            TRIM(p_provincia_entrega),
+            TRIM(p_municipio_entrega),
+            TRIM(p_endereco_entrega),
+            NULLIF(TRIM(p_instrucoes_entrega), ''),
+            v_subtotal,
+            0,
+            v_subtotal,
+            'AOA',
+            'aguardando_pagamento',
+            'demonstracao',
+            'demonstracao_pendente'
+        )
+        RETURNING id INTO v_encomenda_id;
+
+        INSERT INTO public.mercado_encomenda_itens (
+            encomenda_id,
+            produto_id,
+            nome_produto,
+            unidade,
+            quantidade,
+            preco_unitario,
+            subtotal
+        )
+        SELECT
+            v_encomenda_id,
+            p.id,
+            p.nome,
+            p.unidade,
+            x.quantidade,
+            p.preco,
+            ROUND(p.preco * x.quantidade, 2)
+        FROM jsonb_to_recordset(p_itens)
+            AS x(product_id UUID, quantidade NUMERIC)
+        JOIN public.mercado_produtos p
+            ON p.id = x.product_id
+        WHERE p.vendedor_id = v_vendedor_id;
+
+        -- Reserva o stock para impedir venda duplicada.
+        UPDATE public.mercado_produtos p
+        SET quantidade = p.quantidade - x.quantidade,
+            updated_at = NOW()
+        FROM jsonb_to_recordset(p_itens)
+            AS x(product_id UUID, quantidade NUMERIC)
+        WHERE p.id = x.product_id
+          AND p.vendedor_id = v_vendedor_id;
+
+        v_resultado := v_resultado || jsonb_build_array(
+            jsonb_build_object(
+                'encomenda_id', v_encomenda_id,
+                'vendedor_id', v_vendedor_id,
+                'subtotal', v_subtotal,
+                'estado', 'aguardando_pagamento',
+                'estado_pagamento', 'demonstracao_pendente'
+            )
+        );
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'grupo_compra_id', v_grupo_compra_id,
+        'encomendas', v_resultado
+    );
+END;
+$$;
+
+-- Apenas o servidor, atravÃ©s da chave de serviÃ§o,
+-- pode executar esta funÃ§Ã£o.
+REVOKE ALL ON FUNCTION public.criar_checkout_mercado(
+    UUID, JSONB, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT
+) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.criar_checkout_mercado(
+    UUID, JSONB, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT
+) TO service_role;
+
+-- ReposiÃ§Ã£o segura de stock apÃ³s expiraÃ§Ã£o da reserva.
+CREATE OR REPLACE FUNCTION public.expirar_encomendas_mercado()
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_encomenda RECORD;
+    v_total INTEGER := 0;
+BEGIN
+    FOR v_encomenda IN
+        SELECT e.id
+        FROM public.mercado_encomendas e
+        WHERE e.estado = 'aguardando_pagamento'
+          AND e.estado_pagamento IN ('demonstracao_pendente', 'pendente')
+          AND e.reserva_expira_em <= NOW()
+          AND e.stock_reposto = FALSE
+        ORDER BY e.reserva_expira_em
+        FOR UPDATE SKIP LOCKED
+    LOOP
+        UPDATE public.mercado_produtos p
+        SET quantidade = p.quantidade + i.quantidade,
+            updated_at = NOW()
+        FROM public.mercado_encomenda_itens i
+        WHERE i.encomenda_id = v_encomenda.id
+          AND i.produto_id = p.id;
+
+        UPDATE public.mercado_encomendas
+        SET estado = 'cancelado',
+            estado_pagamento = 'cancelado',
+            stock_reposto = TRUE,
+            atualizado_em = NOW()
+        WHERE id = v_encomenda.id
+          AND stock_reposto = FALSE;
+
+        IF FOUND THEN
+            v_total := v_total + 1;
+        END IF;
+    END LOOP;
+
+    RETURN v_total;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.expirar_encomendas_mercado()
+FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.expirar_encomendas_mercado()
+TO service_role;
+
+-- ConfirmaÃ§Ã£o segura do pagamento de uma encomenda.
+CREATE OR REPLACE FUNCTION public.confirmar_pagamento_mercado(
+    p_encomenda_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_encomenda public.mercado_encomendas%ROWTYPE;
+BEGIN
+    IF p_encomenda_id IS NULL THEN
+        RAISE EXCEPTION 'Identificador da encomenda invÃ¡lido.';
+    END IF;
+
+    SELECT *
+    INTO v_encomenda
+    FROM public.mercado_encomendas
+    WHERE id = p_encomenda_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Encomenda nÃ£o encontrada.';
+    END IF;
+
+    -- Permite repetir uma confirmaÃ§Ã£o jÃ¡ concluÃ­da sem duplicar operaÃ§Ãµes.
+    IF v_encomenda.estado = 'pago'
+       AND v_encomenda.estado_pagamento = 'pago' THEN
+        RETURN jsonb_build_object(
+            'sucesso', TRUE,
+            'encomenda_id', v_encomenda.id,
+            'estado', 'pago',
+            'mensagem', 'Pagamento jÃ¡ confirmado.'
+        );
+    END IF;
+
+    IF v_encomenda.estado <> 'aguardando_pagamento'
+       OR v_encomenda.estado_pagamento NOT IN (
+           'demonstracao_pendente',
+           'pendente'
+       )
+       OR v_encomenda.stock_reposto = TRUE THEN
+        RAISE EXCEPTION 'Esta encomenda jÃ¡ nÃ£o pode receber pagamento.';
+    END IF;
+
+    IF v_encomenda.reserva_expira_em <= NOW() THEN
+        RAISE EXCEPTION 'A reserva expirou. NÃ£o Ã© possÃ­vel confirmar o pagamento.';
+    END IF;
+
+    UPDATE public.mercado_encomendas
+    SET estado = 'pago',
+        estado_pagamento = 'pago',
+        atualizado_em = NOW()
+    WHERE id = p_encomenda_id;
+
+    RETURN jsonb_build_object(
+        'sucesso', TRUE,
+        'encomenda_id', p_encomenda_id,
+        'estado', 'pago',
+        'mensagem', 'Pagamento confirmado.'
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.confirmar_pagamento_mercado(UUID)
+FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.confirmar_pagamento_mercado(UUID)
+TO service_role;

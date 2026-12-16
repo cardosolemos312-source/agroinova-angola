@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 type ItemCheckout = {
   product_id: string;
   quantidade: number;
+  negociacao_id?: string;
 };
 
 type DadosCheckout = {
@@ -75,6 +76,14 @@ function validarCheckout(corpo: unknown):
     const registo = item as Record<string, unknown>;
     const productId = texto(registo.product_id);
     const quantidade = registo.quantidade;
+    const negociacaoId = texto(registo.negociacao_id);
+
+    if (negociacaoId && !UUID_REGEX.test(negociacaoId)) {
+      return {
+        valido: false,
+        mensagem: "Uma das negociações possui um identificador inválido.",
+      };
+    }
 
     if (!UUID_REGEX.test(productId)) {
       return {
@@ -98,6 +107,7 @@ function validarCheckout(corpo: unknown):
     itens.push({
       product_id: productId,
       quantidade,
+      ...(negociacaoId ? { negociacao_id: negociacaoId } : {}),
     });
   }
 
@@ -230,9 +240,38 @@ export async function GET() {
         new Date(String(b.criado_em)).getTime() -
         new Date(String(a.criado_em)).getTime(),
     );
+    const admin = obterSupabaseAdmin();
+
+    const encomendasComNomes = await Promise.all(
+      encomendas.map(async (encomenda) => {
+        if (encomenda.papel !== "vendedor") return encomenda;
+
+        const compradorId = String(encomenda.comprador_id ?? "");
+        if (!compradorId) {
+          return { ...encomenda, nome_comprador: null };
+        }
+
+        const { data: resultadoUtilizador, error: erroUtilizador } =
+          await admin.auth.admin.getUserById(compradorId);
+
+        if (erroUtilizador) {
+          console.error("Erro ao consultar comprador:", erroUtilizador.message);
+        }
+
+        const nome = resultadoUtilizador.user?.user_metadata?.nome;
+
+        return {
+          ...encomenda,
+          nome_comprador:
+            typeof nome === "string" && nome.trim()
+              ? nome.trim()
+              : null,
+        };
+      }),
+    );
 
     return NextResponse.json(
-      { encomendas },
+      { encomendas: encomendasComNomes },
       {
         headers: {
           "Cache-Control": "no-store, max-age=0",

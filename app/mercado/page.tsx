@@ -9,10 +9,12 @@ import { createClient } from "@/lib/supabase/client";
 type ItemCarrinho = {
   id: string;
   nome: string;
-  preco: number;
+  preco: number | null;
   unidade: string;
   quantidade: number;
+  negociavel?: boolean;
 };
+
 type Produto = {
   id: string;
   nome: string;
@@ -179,7 +181,8 @@ function converterProduto(valor: unknown): Produto | null {
         ) ?? "";
 
   const preco =
-    typeof item.preco === "number" && Number.isFinite(item.preco)
+    item.preco === null ||
+    (typeof item.preco === "number" && Number.isFinite(item.preco))
       ? item.preco
       : null;
 
@@ -221,19 +224,25 @@ export default function MercadoPage() {
   useEffect(() => {
     try {
       const guardado = localStorage.getItem("agroinova-mercado-carrinho");
+
       if (guardado) {
         const itens: unknown = JSON.parse(guardado);
+
         if (Array.isArray(itens)) {
-          setCarrinho(itens.filter((item): item is ItemCarrinho =>
-            item &&
-            typeof item.id === "string" &&
-            typeof item.nome === "string" &&
-            typeof item.preco === "number" &&
-            Number.isFinite(item.preco) &&
-            typeof item.unidade === "string" &&
-            Number.isInteger(item.quantidade) &&
-            item.quantidade > 0
-          ));
+          setCarrinho(
+            itens.filter(
+              (item): item is ItemCarrinho =>
+                item &&
+                typeof item.id === "string" &&
+                typeof item.nome === "string" &&
+                (item.preco === null ||
+                  (typeof item.preco === "number" &&
+                    Number.isFinite(item.preco))) &&
+                typeof item.unidade === "string" &&
+                Number.isInteger(item.quantidade) &&
+                item.quantidade > 0,
+            ),
+          );
         }
       }
     } catch {
@@ -252,24 +261,31 @@ export default function MercadoPage() {
     }
   }, [carrinho, carrinhoCarregado]);
 
-  function adicionarAoCarrinho(produto: Produto) {
-    const preco = produto.preco;
+  async function adicionarAoCarrinho(produto: Produto) {
+    if (produto.demonstracao) return;
 
-    if (
-      produto.demonstracao ||
-      preco === null ||
-      !Number.isFinite(preco) ||
-      produto.negociavel
-    ) return;
+    const supabase = createClient();
+    const { data: { user }, error } = await supabase.auth.getUser();
+
+    if (error || !user) {
+      window.location.href = "/mercado/entrar?redirect=%2Fmercado";
+      return;
+    }
+    if (produto.demonstracao) return;
+
+    const negociavel = Boolean(produto.negociavel || produto.preco === null);
+    const preco = negociavel ? null : produto.preco;
+
+    if (!negociavel && (preco === null || !Number.isFinite(preco))) return;
 
     setCarrinho((actual) => {
-      const existente = actual.find((item) => item.id === produto.id);
+      const existente = actual.find((item) => item.id === produto.id && item.nome === produto.nome);
 
       if (existente) {
         return actual.map((item) =>
-          item.id === produto.id
+          item.id === produto.id && item.nome === produto.nome
             ? { ...item, quantidade: item.quantidade + 1 }
-            : item
+            : item,
         );
       }
 
@@ -281,6 +297,7 @@ export default function MercadoPage() {
           preco,
           unidade: produto.unidade,
           quantidade: 1,
+          negociavel,
         },
       ];
     });
@@ -290,53 +307,68 @@ export default function MercadoPage() {
     (total, item) => total + item.quantidade,
     0,
   );
-  const [aVerificarVendedor, setAVerificarVendedor] = useState(true);
 
+  const [aVerificarVendedor, setAVerificarVendedor] = useState(true);
+  const [utilizadorAutenticado, setUtilizadorAutenticado] = useState(false);
+
+  // VERIFICACAO_AUTOMATICA_PERFIL_VENDEDOR
   useEffect(() => {
     const supabase = createClient();
-    let ativo = true;
+    let activo = true;
 
-    async function verificarVendedor() {
-      try {
-        const {
-          data: { user },
-          error: erroSessao,
-        } = await supabase.auth.getUser();
-
-        if (erroSessao || !user) {
-          if (ativo) setPerfilVendedorAtivo(false);
-          return;
+    async function verificarPerfil(userId: string | null) {
+      if (!userId) {
+        if (activo) {
+          setPerfilVendedorAtivo(false);
+          setAVerificarVendedor(false);
         }
-
-        const { data: perfil, error } = await supabase
-          .from("mercado_vendedores")
-          .select("id")
-          .eq("user_id", user.id)
-          .eq("estado", "ativo")
-          .maybeSingle();
-
-        if (ativo) {
-          setPerfilVendedorAtivo(!error && Boolean(perfil));
-        }
-      } catch {
-        if (ativo) setPerfilVendedorAtivo(false);
-      } finally {
-        if (ativo) setAVerificarVendedor(false);
+        return;
       }
+
+      const { data: perfil, error: erroPerfil } = await supabase
+        .from("mercado_vendedores")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("estado", "ativo")
+        .maybeSingle();
+
+      if (!activo) return;
+
+      setPerfilVendedorAtivo(!erroPerfil && Boolean(perfil));
+      setAVerificarVendedor(false);
     }
 
-    void verificarVendedor();
+    async function verificarSessao() {
+      setAVerificarVendedor(true);
+
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+
+      if (!activo) return;
+      setUtilizadorAutenticado(Boolean(user) && !error);
+
+      if (error || !user) {
+        setPerfilVendedorAtivo(false);
+        setAVerificarVendedor(false);
+        return;
+      }
+
+      await verificarPerfil(user.id);
+    }
+
+    void verificarSessao();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      window.setTimeout(() => {
-        if (ativo) void verificarVendedor();
-      }, 0);
+    } = supabase.auth.onAuthStateChange((_evento, sessao) => {
+      setUtilizadorAutenticado(Boolean(sessao?.user));
+      void verificarPerfil(sessao?.user?.id ?? null);
     });
 
     return () => {
-      ativo = false;
+      activo = false;
       subscription.unsubscribe();
     };
   }, []);
@@ -497,6 +529,7 @@ export default function MercadoPage() {
               </p>
 
               <div className="mt-8 flex flex-wrap gap-3">
+                {perfilVendedorAtivo && !aVerificarVendedor && (
                 <Link
                   href="/mercado/publicar"
                   className="inline-flex min-h-12 items-center justify-center rounded-xl px-6 py-3 font-bold !text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-green-800"
@@ -507,6 +540,7 @@ export default function MercadoPage() {
                     →
                   </span>
                 </Link>
+                )}
 
                 <Link
                   href="/mercado/checkout"
@@ -531,19 +565,23 @@ export default function MercadoPage() {
                   </Link>
                 )}
 
-                <Link
-                  href="/mercado/entrar"
-                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/50 px-6 py-3 font-bold text-white transition hover:bg-white/10"
-                >
-                  Entrar
-                </Link>
+                {!utilizadorAutenticado && !aVerificarVendedor && (
+                  <>
+                    <Link
+                      href="/mercado/entrar"
+                      className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/50 px-6 py-3 font-bold text-white transition hover:bg-white/10"
+                    >
+                      Entrar
+                    </Link>
 
-                <Link
-                  href="/mercado/entrar?modo=registar"
-                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-green-300 px-6 py-3 font-bold text-green-950 transition hover:bg-green-200"
-                >
-                  Registar
-                </Link>
+                    <Link
+                      href="/mercado/entrar?modo=registar"
+                      className="inline-flex min-h-12 items-center justify-center rounded-xl bg-green-300 px-6 py-3 font-bold text-green-950 transition hover:bg-green-200"
+                    >
+                      Registar
+                    </Link>
+                  </>
+                )}
               </div>
 
               <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-green-50">
@@ -842,26 +880,20 @@ export default function MercadoPage() {
                     )}
                   </div>
 
-                  {!produto.demonstracao &&
-                    produto.preco !== null &&
-                    !produto.negociavel && (
-                      <div className="mt-3 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => adicionarAoCarrinho(produto)}
-                          className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-green-700 bg-green-50 px-3 py-3 text-sm font-bold text-green-800 transition hover:bg-green-100"
-                        >
-                          Adicionar ao carrinho
-                        </button>
+                  {!produto.demonstracao && (
+                    <div className="mt-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void adicionarAoCarrinho(produto)}
+                        className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-green-700 bg-green-50 px-3 py-3 text-sm font-bold text-green-800 transition hover:bg-green-100"
+                      >
+                        Adicionar ao carrinho
+                      </button>
 
-                        <Link
-                          href="/mercado/checkout"
-                          className="flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-800"
-                        >
-                          Carrinho ({totalArtigosCarrinho})
-                        </Link>
-                      </div>
-                    )}
+                      
+                    </div>
+                  )}
+
                   {produto.demonstracao ? (
                     <p className="mt-4 block w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-900">
                       Anúncio de demonstração
@@ -877,10 +909,11 @@ export default function MercadoPage() {
                       </span>
                     </Link>
                   )}
+
                   {!produto.demonstracao && (
                     <PartilharConteudo
                       titulo={produto.nome}
-                      texto={`Consulta este produto no Mercado da AGROINOVA ANGOLA.`}
+                      texto="Consulta este produto no Mercado da AGROINOVA ANGOLA."
                       url={`/mercado/produto/${encodeURIComponent(produto.id)}`}
                     />
                   )}
@@ -927,7 +960,8 @@ export default function MercadoPage() {
                 e localização para chegares a potenciais compradores.
               </p>
             </div>
-            <Link
+            {perfilVendedorAtivo && !aVerificarVendedor && (
+                <Link
               href="/mercado/publicar"
               className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl px-6 py-3 font-bold !text-white transition hover:bg-green-800"
               style={{ backgroundColor: "#166534", color: "#ffffff" }}
@@ -937,6 +971,7 @@ export default function MercadoPage() {
                 →
               </span>
             </Link>
+                )}
           </div>
         </div>
       </section>

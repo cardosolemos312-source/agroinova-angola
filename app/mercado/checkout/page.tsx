@@ -2,13 +2,16 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
 type ItemCarrinho = {
   id: string;
   nome: string;
-  preco: number;
+  preco: number | null;
   unidade: string;
   quantidade: number;
+  negociavel?: boolean;
+  negociacao_id?: string;
 };
 
 type DadosEntrega = {
@@ -54,6 +57,25 @@ const CONFIGURACAO_CHECKOUT = {
 export default function CheckoutPage() {
   const router = useRouter();
 
+  useEffect(() => {
+    let activo = true;
+
+    async function verificarSessao() {
+      const supabase = createClient();
+      const { data: { user }, error } = await supabase.auth.getUser();
+
+      if (activo && (error || !user)) {
+        router.replace("/mercado/entrar?redirect=%2Fmercado%2Fcheckout");
+      }
+    }
+
+    void verificarSessao();
+
+    return () => {
+      activo = false;
+    };
+  }, [router]);
+
   const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
   const [carregado, setCarregado] = useState(false);
   const [dados, setDados] = useState<DadosEntrega>(dadosIniciais);
@@ -78,14 +100,13 @@ export default function CheckoutPage() {
             typeof item === "object" &&
             typeof item.id === "string" &&
             typeof item.nome === "string" &&
-            typeof item.preco === "number" &&
-            Number.isFinite(item.preco) &&
+            (item.preco === null || (typeof item.preco === "number" && Number.isFinite(item.preco))) &&
             typeof item.unidade === "string" &&
             Number.isInteger(item.quantidade) &&
             item.quantidade > 0
           );
 
-          setCarrinho(validos);
+          setCarrinho(validos.map((item) => ({ ...item, negociavel: item.negociavel === true || item.preco === null })));
         }
       }
     } catch {
@@ -106,22 +127,22 @@ export default function CheckoutPage() {
     setDados((actual) => ({ ...actual, [campo]: valor }));
   }
 
-  function alterarQuantidade(id: string, quantidade: number) {
+  function alterarQuantidade(id: string, nome: string, quantidade: number) {
     if (!Number.isInteger(quantidade) || quantidade < 1) return;
 
     setCarrinho((actual) =>
       actual.map((item) =>
-        item.id === id ? { ...item, quantidade } : item
+        item.id === id && item.nome === nome ? { ...item, quantidade } : item
       )
     );
   }
 
-  function removerProduto(id: string) {
-    setCarrinho((actual) => actual.filter((item) => item.id !== id));
+  function removerProduto(id: string, nome: string) {
+    setCarrinho((actual) => actual.filter((item) => item.id !== id || item.nome !== nome));
   }
 
   const subtotalIndicativo = carrinho.reduce(
-    (total, item) => total + item.preco * item.quantidade,
+    (total, item) => total + (item.preco ?? 0) * item.quantidade,
     0
   );
 
@@ -164,10 +185,67 @@ export default function CheckoutPage() {
         100
     ) / 100;
 
+  const temNegociaveis = carrinho.some(
+    (item) => item.negociavel || item.preco === null
+  );
+
   async function submeterCheckout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErro("");
     setSucesso("");
+
+    if (temNegociaveis) {
+      const itensNegociaveis = carrinho.filter(
+        (item) => item.negociavel || item.preco === null
+      );
+
+      setASubmeter(true);
+
+      try {
+        for (const item of itensNegociaveis) {
+          const resposta = await fetch("/api/mercado/negociacoes", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              produto_id: item.id,
+              quantidade: item.quantidade,
+              mensagem_comprador: "Pedido de negociação iniciado pelo carrinho.",
+            }),
+          });
+
+          const resultado = await resposta.json().catch(() => null);
+
+          if (!resposta.ok) {
+            throw new Error(
+              resultado?.erro ?? "Não foi possível enviar um pedido de negociação."
+            );
+          }
+
+          setCarrinho((actual) =>
+            actual.filter(
+              (actualItem) =>
+                actualItem.id !== item.id || actualItem.nome !== item.nome
+            )
+          );
+        }
+
+        setSucesso(
+          "Pedido(s) de negociação enviado(s) ao(s) vendedor(es). Os produtos com preço definido permanecem no carrinho."
+        );
+      } catch (erroNegociacao) {
+        setErro(
+          erroNegociacao instanceof Error
+            ? erroNegociacao.message
+            : "Ocorreu um erro ao enviar o pedido de negociação."
+        );
+      } finally {
+        setASubmeter(false);
+      }
+
+      return;
+    }
 
     if (!metodoPagamento) {
       setErro("Selecciona um método de pagamento para continuar.");
@@ -201,6 +279,7 @@ export default function CheckoutPage() {
           itens: carrinho.map((item) => ({
             product_id: item.id,
             quantidade: item.quantidade,
+            ...(item.negociacao_id ? { negociacao_id: item.negociacao_id } : {}),
           })),
           ...dados,
         }),
@@ -314,7 +393,7 @@ export default function CheckoutPage() {
               <div className="divide-y divide-slate-200">
                 {carrinho.map((item) => (
                   <article
-                    key={item.id}
+                    key={`${item.id}-${item.nome}`}
                     className="flex flex-col gap-4 py-5 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
@@ -322,32 +401,32 @@ export default function CheckoutPage() {
                         {item.nome}
                       </h3>
                       <p className="mt-1 text-sm text-slate-500">
-                        {formatarPreco(item.preco)} / {item.unidade}
+                        {item.preco === null ? "A negociar" : formatarPreco(item.preco)} / {item.unidade}
                       </p>
                       <p className="mt-1 text-sm font-semibold text-slate-700">
-                        Indicativo: {formatarPreco(item.preco * item.quantidade)}
+                        Indicativo: {item.preco === null ? "A aguardar confirmação do vendedor" : formatarPreco(item.preco * item.quantidade)}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <label className="sr-only" htmlFor={`quantidade-${item.id}`}>
+                      <label className="sr-only" htmlFor={`quantidade-${item.id}-${item.nome}`}>
                         Quantidade de {item.nome}
                       </label>
                       <input
-                        id={`quantidade-${item.id}`}
+                        id={`quantidade-${item.id}-${item.nome}`}
                         type="number"
                         min="1"
                         max="1000000"
                         step="1"
                         value={item.quantidade}
                         onChange={(event) =>
-                          alterarQuantidade(item.id, Number(event.target.value))
+                          alterarQuantidade(item.id, item.nome, Number(event.target.value))
                         }
                         className="min-h-11 w-24 rounded-lg border border-slate-300 px-3 text-center text-slate-900"
                       />
                       <button
                         type="button"
-                        onClick={() => removerProduto(item.id)}
+                        onClick={() => removerProduto(item.id, item.nome)}
                         className="min-h-11 rounded-lg border border-red-200 px-3 text-sm font-semibold text-red-700 hover:bg-red-50"
                       >
                         Remover
@@ -360,6 +439,7 @@ export default function CheckoutPage() {
 
             <form
               id="formulario-checkout"
+              noValidate={temNegociaveis}
               onSubmit={submeterCheckout}
               className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
             >
@@ -723,7 +803,7 @@ export default function CheckoutPage() {
               disabled={aSubmeter || carrinho.length === 0}
               className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-green-700 px-5 py-3 font-bold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {aSubmeter ? "A processar..." : "Continuar para pagamento"}
+              {aSubmeter ? "A processar..." : temNegociaveis ? "Enviar pedido de negociação" : "Continuar para pagamento"}
             </button>
 
             <a

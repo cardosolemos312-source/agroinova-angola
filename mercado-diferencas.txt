@@ -1,0 +1,459 @@
+﻿diff --git a/app/mercado/page.tsx b/app/mercado/page.tsx
+index f7e1d91..5963c7f 100644
+--- a/app/mercado/page.tsx
++++ b/app/mercado/page.tsx
+@@ -10,7 +10,8 @@ type ItemCarrinho = {
+   id: string;
+   nome: string;
+-  preco: number;
++  preco: number | null;
+   unidade: string;
+   quantidade: number;
++  negociavel?: boolean;
+ };
+ type Produto = {
+@@ -31,9 +32,9 @@ const categorias = [
+   "Todos",
+   "Cereais",
+-  "Hortícolas",
++  "HortÃƒÆ’Ã‚Â­colas",
+   "Frutas",
+-  "Tubérculos",
++  "TubÃƒÆ’Ã‚Â©rculos",
+   "Leguminosas",
+-  "Pecuária",
++  "PecuÃƒÆ’Ã‚Â¡ria",
+   "Sementes",
+   "Equipamentos",
+@@ -45,5 +46,5 @@ const provincias = [
+   "Bengo",
+   "Benguela",
+-  "Bié",
++  "BiÃƒÆ’Ã‚Â©",
+   "Cabinda",
+   "Cuando",
+@@ -52,5 +53,5 @@ const provincias = [
+   "Cunene",
+   "Huambo",
+-  "Huíla",
++  "HuÃƒÆ’Ã‚Â­la",
+   "Icolo e Bengo",
+   "Luanda",
+@@ -61,5 +62,5 @@ const provincias = [
+   "Moxico Leste",
+   "Namibe",
+-  "Uíge",
++  "UÃƒÆ’Ã‚Â­ge",
+   "Zaire",
+ ];
+@@ -68,5 +69,5 @@ const exemplos: Produto[] = [
+   {
+     id: "exemplo-milho",
+-    nome: "Milho em grão",
++    nome: "Milho em grÃƒÆ’Ã‚Â£o",
+     categoria: "Cereais",
+     provincia: "Huambo",
+@@ -76,5 +77,5 @@ const exemplos: Produto[] = [
+     imagem:
+       "https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=900&q=85",
+-    descricao: "Exemplo ilustrativo de anúncio de milho em grão.",
++    descricao: "Exemplo ilustrativo de anÃƒÆ’Ã‚Âºncio de milho em grÃƒÆ’Ã‚Â£o.",
+     negociavel: true,
+     demonstracao: true,
+@@ -83,5 +84,5 @@ const exemplos: Produto[] = [
+     id: "exemplo-tomate",
+     nome: "Tomate fresco",
+-    categoria: "Hortícolas",
++    categoria: "HortÃƒÆ’Ã‚Â­colas",
+     provincia: "Benguela",
+     municipio: "Benguela",
+@@ -90,5 +91,5 @@ const exemplos: Produto[] = [
+     imagem:
+       "https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=900&q=85",
+-    descricao: "Exemplo ilustrativo de anúncio de tomate fresco.",
++    descricao: "Exemplo ilustrativo de anÃƒÆ’Ã‚Âºncio de tomate fresco.",
+     negociavel: true,
+     demonstracao: true,
+@@ -97,6 +98,6 @@ const exemplos: Produto[] = [
+     id: "exemplo-batata",
+     nome: "Batata rena",
+-    categoria: "Tubérculos",
+-    provincia: "Huíla",
++    categoria: "TubÃƒÆ’Ã‚Â©rculos",
++    provincia: "HuÃƒÆ’Ã‚Â­la",
+     municipio: "Lubango",
+     preco: null,
+@@ -104,5 +105,5 @@ const exemplos: Produto[] = [
+     imagem:
+       "https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=85",
+-    descricao: "Exemplo ilustrativo de anúncio de batata.",
++    descricao: "Exemplo ilustrativo de anÃƒÆ’Ã‚Âºncio de batata.",
+     negociavel: true,
+     demonstracao: true,
+@@ -110,7 +111,7 @@ const exemplos: Produto[] = [
+   {
+     id: "exemplo-feijao",
+-    nome: "Feijão seco",
++    nome: "FeijÃƒÆ’Ã‚Â£o seco",
+     categoria: "Leguminosas",
+-    provincia: "Bié",
++    provincia: "BiÃƒÆ’Ã‚Â©",
+     municipio: "Kuito",
+     preco: null,
+@@ -118,5 +119,5 @@ const exemplos: Produto[] = [
+     imagem:
+       "https://images.unsplash.com/photo-1551462147-ff29053bfc14?auto=format&fit=crop&w=900&q=85",
+-    descricao: "Exemplo ilustrativo de anúncio de feijão seco.",
++    descricao: "Exemplo ilustrativo de anÃƒÆ’Ã‚Âºncio de feijÃƒÆ’Ã‚Â£o seco.",
+     negociavel: true,
+     demonstracao: true,
+@@ -126,11 +127,11 @@ const exemplos: Produto[] = [
+     nome: "Banana",
+     categoria: "Frutas",
+-    provincia: "Uíge",
+-    municipio: "Uíge",
++    provincia: "UÃƒÆ’Ã‚Â­ge",
++    municipio: "UÃƒÆ’Ã‚Â­ge",
+     preco: null,
+     unidade: "kg",
+     imagem:
+       "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=900&q=85",
+-    descricao: "Exemplo ilustrativo de anúncio de banana.",
++    descricao: "Exemplo ilustrativo de anÃƒÆ’Ã‚Âºncio de banana.",
+     negociavel: true,
+     demonstracao: true,
+@@ -139,5 +140,5 @@ const exemplos: Produto[] = [
+     id: "exemplo-galinha",
+     nome: "Aves de capoeira",
+-    categoria: "Pecuária",
++    categoria: "PecuÃƒÆ’Ã‚Â¡ria",
+     provincia: "Cuanza Sul",
+     municipio: "Sumbe",
+@@ -146,5 +147,5 @@ const exemplos: Produto[] = [
+     imagem:
+       "https://images.unsplash.com/photo-1548550023-2bdb3c5beed7?auto=format&fit=crop&w=900&q=85",
+-    descricao: "Exemplo ilustrativo de anúncio de aves.",
++    descricao: "Exemplo ilustrativo de anÃƒÆ’Ã‚Âºncio de aves.",
+     negociavel: true,
+     demonstracao: true,
+@@ -153,5 +154,5 @@ const exemplos: Produto[] = [
+ 
+ function formatarPreco(preco: number | null, unidade: string) {
+-  if (preco === null) return "Preço sob consulta";
++  if (preco === null) return "PreÃƒÆ’Ã‚Â§o sob consulta";
+ 
+   return `${new Intl.NumberFormat("pt-PT", {
+@@ -180,5 +181,5 @@ function converterProduto(valor: unknown): Produto | null {
+ 
+   const preco =
+-    typeof item.preco === "number" && Number.isFinite(item.preco)
++    (item.preco === null || (typeof item.preco === "number" && Number.isFinite(item.preco)))
+       ? item.preco
+       : null;
+@@ -229,6 +230,5 @@ export default function MercadoPage() {
+             typeof item.id === "string" &&
+             typeof item.nome === "string" &&
+-            typeof item.preco === "number" &&
+-            Number.isFinite(item.preco) &&
++            (item.preco === null || (typeof item.preco === "number" && Number.isFinite(item.preco))) &&
+             typeof item.unidade === "string" &&
+             Number.isInteger(item.quantidade) &&
+@@ -254,12 +254,10 @@ export default function MercadoPage() {
+ 
+   function adicionarAoCarrinho(produto: Produto) {
+-    const preco = produto.preco;
++    if (produto.demonstracao) return;
++
++    const negociavel = Boolean(produto.negociavel || produto.preco === null);
++    const preco = negociavel ? null : produto.preco;
+ 
+-    if (
+-      produto.demonstracao ||
+-      preco === null ||
+-      !Number.isFinite(preco) ||
+-      produto.negociavel
+-    ) return;
++    if (!negociavel && (preco === null || !Number.isFinite(preco))) return;
+ 
+     setCarrinho((actual) => {
+@@ -282,4 +280,5 @@ export default function MercadoPage() {
+           unidade: produto.unidade,
+           quantidade: 1,
++          negociavel,
+         },
+       ];
+@@ -292,54 +291,4 @@ export default function MercadoPage() {
+   );
+   const [aVerificarVendedor, setAVerificarVendedor] = useState(true);
+-
+-  useEffect(() => {
+-    const supabase = createClient();
+-    let ativo = true;
+-
+-    async function verificarVendedor() {
+-      try {
+-        const {
+-          data: { user },
+-          error: erroSessao,
+-        } = await supabase.auth.getUser();
+-
+-        if (erroSessao || !user) {
+-          if (ativo) setPerfilVendedorAtivo(false);
+-          return;
+-        }
+-
+-        const { data: perfil, error } = await supabase
+-          .from("mercado_vendedores")
+-          .select("id")
+-          .eq("user_id", user.id)
+-          .eq("estado", "ativo")
+-          .maybeSingle();
+-
+-        if (ativo) {
+-          setPerfilVendedorAtivo(!error && Boolean(perfil));
+-        }
+-      } catch {
+-        if (ativo) setPerfilVendedorAtivo(false);
+-      } finally {
+-        if (ativo) setAVerificarVendedor(false);
+-      }
+-    }
+-
+-    void verificarVendedor();
+-
+-    const {
+-      data: { subscription },
+-    } = supabase.auth.onAuthStateChange(() => {
+-      window.setTimeout(() => {
+-        if (ativo) void verificarVendedor();
+-      }, 0);
+-    });
+-
+-    return () => {
+-      ativo = false;
+-      subscription.unsubscribe();
+-    };
+-  }, []);
+-
+   const atualizarProdutos = useCallback(async () => {
+     setCarregando(true);
+@@ -356,5 +305,5 @@ export default function MercadoPage() {
+ 
+       if (!resposta.ok) {
+-        throw new Error("Não foi possível consultar os anúncios.");
++        throw new Error("NÃƒÆ’Ã‚Â£o foi possÃƒÆ’Ã‚Â­vel consultar os anÃƒÆ’Ã‚Âºncios.");
+       }
+ 
+@@ -371,5 +320,5 @@ export default function MercadoPage() {
+ 
+       if (!lista) {
+-        throw new Error("A resposta da API não tem o formato esperado.");
++        throw new Error("A resposta da API nÃƒÆ’Ã‚Â£o tem o formato esperado.");
+       }
+ 
+@@ -382,5 +331,5 @@ export default function MercadoPage() {
+     } catch {
+       setErro(
+-        "Não foi possível atualizar os anúncios. Verifica a ligação e tenta novamente.",
++        "NÃƒÆ’Ã‚Â£o foi possÃƒÆ’Ã‚Â­vel atualizar os anÃƒÆ’Ã‚Âºncios. Verifica a ligaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o e tenta novamente.",
+       );
+     } finally {
+@@ -472,5 +421,5 @@ export default function MercadoPage() {
+           <nav className="mb-10 flex flex-wrap items-center gap-2 text-sm text-green-100">
+             <Link href="/" className="transition hover:text-white">
+-              Início
++              InÃƒÆ’Ã‚Â­cio
+             </Link>
+             <span>/</span>
+@@ -481,5 +430,5 @@ export default function MercadoPage() {
+             <div>
+               <span className="inline-flex rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-green-50">
+-                Mercado agropecuário de Angola
++                Mercado agropecuÃƒÆ’Ã‚Â¡rio de Angola
+               </span>
+ 
+@@ -492,6 +441,6 @@ export default function MercadoPage() {
+ 
+               <p className="mt-6 max-w-2xl text-base leading-8 text-green-50 sm:text-lg">
+-                Um espaço para aproximar agricultores, cooperativas,
+-                fazendas, empresas e compradores de produtos agropecuários
++                Um espaÃƒÆ’Ã‚Â§o para aproximar agricultores, cooperativas,
++                fazendas, empresas e compradores de produtos agropecuÃƒÆ’Ã‚Â¡rios
+                 em Angola.
+               </p>
+@@ -505,5 +454,5 @@ export default function MercadoPage() {
+                   Publicar produto
+                   <span className="ml-2" aria-hidden="true">
+-                    →
++                    ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢
+                   </span>
+                 </Link>
+@@ -549,7 +498,7 @@ export default function MercadoPage() {
+               <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-green-50">
+                 <span>Produtores nacionais</span>
+-                <span>•</span>
+-                <span>Produtos agropecuários</span>
+-                <span>•</span>
++                <span>ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢</span>
++                <span>Produtos agropecuÃƒÆ’Ã‚Â¡rios</span>
++                <span>ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢</span>
+                 <span>Contacto direto</span>
+               </div>
+@@ -561,10 +510,10 @@ export default function MercadoPage() {
+                 <img
+                   src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1100&q=85"
+-                  alt="Paisagem agrícola e campos de cultivo"
++                  alt="Paisagem agrÃƒÆ’Ã‚Â­cola e campos de cultivo"
+                   className="h-72 w-full rounded-2xl object-cover sm:h-96"
+                 />
+                 <div className="absolute bottom-6 left-6 right-6 rounded-2xl border border-white/30 bg-white/95 p-4 shadow-xl">
+                   <p className="text-xs font-bold uppercase tracking-wider text-green-700">
+-                    Produção nacional
++                    ProduÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o nacional
+                   </p>
+                   <p className="mt-1 text-lg font-extrabold text-gray-900">
+@@ -583,5 +532,5 @@ export default function MercadoPage() {
+             {
+               titulo: "Produtos locais",
+-              texto: "Descobre ofertas de diferentes províncias.",
++              texto: "Descobre ofertas de diferentes provÃƒÆ’Ã‚Â­ncias.",
+               numero: "01",
+             },
+@@ -593,5 +542,5 @@ export default function MercadoPage() {
+             {
+               titulo: "Mais visibilidade",
+-              texto: "Dá maior alcance aos produtos do campo.",
++              texto: "DÃƒÆ’Ã‚Â¡ maior alcance aos produtos do campo.",
+               numero: "03",
+             },
+@@ -620,5 +569,5 @@ export default function MercadoPage() {
+           <div>
+             <p className="text-sm font-bold uppercase tracking-[0.16em] text-green-700">
+-              Vitrine agropecuária
++              Vitrine agropecuÃƒÆ’Ã‚Â¡ria
+             </p>
+             <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
+@@ -627,5 +576,5 @@ export default function MercadoPage() {
+             <p className="mt-3 max-w-2xl leading-7 text-gray-600">
+               Pesquisa produtos, seleciona uma categoria ou filtra por
+-              província para encontrares o que procuras.
++              provÃƒÆ’Ã‚Â­ncia para encontrares o que procuras.
+             </p>
+           </div>
+@@ -637,5 +586,5 @@ export default function MercadoPage() {
+             className="inline-flex min-h-11 items-center justify-center rounded-xl border border-green-200 bg-white px-5 py-3 text-sm font-bold text-green-800 transition hover:bg-green-50 disabled:cursor-wait disabled:opacity-60"
+           >
+-            {carregando ? "A atualizar..." : "Atualizar anúncios"}
++            {carregando ? "A atualizar..." : "Atualizar anÃƒÆ’Ã‚Âºncios"}
+           </button>
+         </div>
+@@ -643,5 +592,5 @@ export default function MercadoPage() {
+         {carregando && !consultaConcluida && (
+           <p className="mt-5 text-sm text-gray-600" role="status">
+-            A carregar os anúncios mais recentes...
++            A carregar os anÃƒÆ’Ã‚Âºncios mais recentes...
+           </p>
+         )}
+@@ -676,5 +625,5 @@ export default function MercadoPage() {
+             <label className="block">
+               <span className="mb-2 block text-sm font-bold text-gray-700">
+-                Província
++                ProvÃƒÆ’Ã‚Â­ncia
+               </span>
+               <select
+@@ -700,7 +649,7 @@ export default function MercadoPage() {
+                 className="h-12 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-100"
+               >
+-                <option value="recentes">Relevância / recentes</option>
+-                <option value="menor-preco">Menor preço</option>
+-                <option value="maior-preco">Maior preço</option>
++                <option value="recentes">RelevÃƒÆ’Ã‚Â¢ncia / recentes</option>
++                <option value="menor-preco">Menor preÃƒÆ’Ã‚Â§o</option>
++                <option value="maior-preco">Maior preÃƒÆ’Ã‚Â§o</option>
+               </select>
+             </label>
+@@ -831,5 +780,5 @@ export default function MercadoPage() {
+                   <div className="mt-5 border-t border-gray-100 pt-4">
+                     <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+-                      Preço
++                      PreÃƒÆ’Ã‚Â§o
+                     </p>
+                     <p className="mt-1 text-lg font-black text-green-800">
+@@ -838,12 +787,10 @@ export default function MercadoPage() {
+                     {produto.negociavel && (
+                       <p className="mt-1 text-xs font-medium text-gray-500">
+-                        Preço negociável
++                        PreÃƒÆ’Ã‚Â§o negociÃƒÆ’Ã‚Â¡vel
+                       </p>
+                     )}
+                   </div>
+ 
+-                  {!produto.demonstracao &&
+-                    produto.preco !== null &&
+-                    !produto.negociavel && (
++                  {!produto.demonstracao && (
+                       <div className="mt-3 flex items-center gap-2">
+                         <button
+@@ -865,5 +812,5 @@ export default function MercadoPage() {
+                   {produto.demonstracao ? (
+                     <p className="mt-4 block w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-900">
+-                      Anúncio de demonstração
++                      AnÃƒÆ’Ã‚Âºncio de demonstraÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o
+                     </p>
+                   ) : (
+@@ -874,5 +821,5 @@ export default function MercadoPage() {
+                       Ver produto
+                       <span className="ml-2" aria-hidden="true">
+-                        →
++                        ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢
+                       </span>
+                     </Link>
+@@ -895,11 +842,11 @@ export default function MercadoPage() {
+                 ? "A carregar produtos..."
+                 : consultaConcluida
+-                  ? "Nenhum produto aprovado disponível"
++                  ? "Nenhum produto aprovado disponÃƒÆ’Ã‚Â­vel"
+                   : "Nenhum produto encontrado"}
+             </h3>
+             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-gray-600">
+               {consultaConcluida
+-                ? "Quando existirem anúncios aprovados, aparecerão automaticamente nesta vitrine. Podes também publicar o teu produto."
+-                : "Experimenta alterar a pesquisa ou selecionar outra categoria ou província."}
++                ? "Quando existirem anÃƒÆ’Ã‚Âºncios aprovados, aparecerÃƒÆ’Ã‚Â£o automaticamente nesta vitrine. Podes tambÃƒÆ’Ã‚Â©m publicar o teu produto."
++                : "Experimenta alterar a pesquisa ou selecionar outra categoria ou provÃƒÆ’Ã‚Â­ncia."}
+             </p>
+             <button
+@@ -909,5 +856,5 @@ export default function MercadoPage() {
+               className="mt-5 rounded-xl bg-green-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-800 disabled:opacity-50"
+             >
+-              {carregando ? "A carregar..." : "Atualizar anúncios"}
++              {carregando ? "A carregar..." : "Atualizar anÃƒÆ’Ã‚Âºncios"}
+             </button>
+           </div>
+@@ -918,12 +865,12 @@ export default function MercadoPage() {
+             <div className="max-w-2xl">
+               <p className="text-sm font-bold uppercase tracking-widest text-green-200">
+-                És produtor ou cooperativa?
++                ÃƒÆ’Ã¢â‚¬Â°s produtor ou cooperativa?
+               </p>
+               <h2 className="mt-3 text-2xl font-black sm:text-3xl">
+-                Dá visibilidade à tua produção.
++                DÃƒÆ’Ã‚Â¡ visibilidade ÃƒÆ’Ã‚Â  tua produÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o.
+               </h2>
+               <p className="mt-3 leading-7 text-green-50">
+-                Prepara os teus anúncios com fotografias, preços, quantidades
+-                e localização para chegares a potenciais compradores.
++                Prepara os teus anÃƒÆ’Ã‚Âºncios com fotografias, preÃƒÆ’Ã‚Â§os, quantidades
++                e localizaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o para chegares a potenciais compradores.
+               </p>
+             </div>
+@@ -933,7 +880,7 @@ export default function MercadoPage() {
+               style={{ backgroundColor: "#166534", color: "#ffffff" }}
+             >
+-              Começar a publicar
++              ComeÃƒÆ’Ã‚Â§ar a publicar
+               <span className="ml-2" aria-hidden="true">
+-                →
++                ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢
+               </span>
+             </Link>

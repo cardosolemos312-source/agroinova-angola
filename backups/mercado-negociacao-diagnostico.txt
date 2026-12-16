@@ -1,0 +1,1186 @@
+
+========== app\mercado\page.tsx ==========
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:1:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:2:"use client";
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:3:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:4:import { useCallback, useEffect, useMemo, useState } from "react";
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:5:import Link from "next/link";
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:6:import PartilharConteudo from "@/components/social/PartilharConteudo";
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:7:import { createClient } from "@/lib/supabase/client";
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:8:
+> C:\Projetos\agroinova-angola\app\mercado\page.tsx:9:type ItemCarrinho = {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:10:  id: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:11:  nome: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:12:  preco: number;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:13:  unidade: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:14:  quantidade: number;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:15:};
+
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import PartilharConteudo from "@/components/social/PartilharConteudo";
+import { createClient } from "@/lib/supabase/client";
+
+  id: string;
+  nome: string;
+  preco: number;
+  unidade: string;
+  quantidade: number;
+};
+type Produto = {
+  id: string;
+  nome: string;
+  categoria: string;
+  provincia: string;
+  municipio: string;
+  preco: number | null;
+  unidade: string;
+  imagem: string;
+  descricao: string;
+  negociavel?: boolean;
+  demonstracao?: boolean;
+> C:\Projetos\agroinova-angola\app\mercado\page.tsx:16:type Produto = {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:17:  id: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:18:  nome: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:19:  categoria: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:20:  provincia: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:21:  municipio: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:22:  preco: number | null;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:23:  unidade: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:24:  imagem: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:25:  descricao: string;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:26:  negociavel?: boolean;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:27:  demonstracao?: boolean;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:28:};
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:29:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:30:const categorias = [
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:31:  "Todos",
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:32:  "Cereais",
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:33:  "Hortícolas",
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:34:  "Frutas",
+
+type ItemCarrinho = {
+  id: string;
+  nome: string;
+  preco: number;
+  unidade: string;
+  quantidade: number;
+};
+  id: string;
+  nome: string;
+  categoria: string;
+  provincia: string;
+  municipio: string;
+  preco: number | null;
+  unidade: string;
+  imagem: string;
+  descricao: string;
+  negociavel?: boolean;
+  demonstracao?: boolean;
+};
+
+const categorias = [
+  "Todos",
+  "Cereais",
+  "Hortícolas",
+  "Frutas",
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:215:  const [consultaConcluida, setConsultaConcluida] = useState(false);
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:216:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:217:  const [perfilVendedorAtivo, setPerfilVendedorAtivo] = useState(false);
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:218:  const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:219:  const [carrinhoCarregado, setCarrinhoCarregado] = useState(false);
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:220:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:221:  useEffect(() => {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:222:    try {
+> C:\Projetos\agroinova-angola\app\mercado\page.tsx:223:      const guardado = localStorage.getItem("agroinova-mercado-carrinho");
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:224:      if (guardado) {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:225:        const itens: unknown = JSON.parse(guardado);
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:226:        if (Array.isArray(itens)) {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:227:          setCarrinho(itens.filter((item): item is ItemCarrinho =>
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:228:            item &&
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:229:            typeof item.id === "string" &&
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:230:            typeof item.nome === "string" &&
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:231:            typeof item.preco === "number" &&
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:232:            Number.isFinite(item.preco) &&
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:233:            typeof item.unidade === "string" &&
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:234:            Number.isInteger(item.quantidade) &&
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:235:            item.quantidade > 0
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:236:          ));
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:237:        }
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:238:      }
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:239:    } catch {
+  const [consultaConcluida, setConsultaConcluida] = useState(false);
+
+  const [perfilVendedorAtivo, setPerfilVendedorAtivo] = useState(false);
+  const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
+  const [carrinhoCarregado, setCarrinhoCarregado] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (guardado) {
+        const itens: unknown = JSON.parse(guardado);
+        if (Array.isArray(itens)) {
+          setCarrinho(itens.filter((item): item is ItemCarrinho =>
+            item &&
+            typeof item.id === "string" &&
+            typeof item.nome === "string" &&
+            typeof item.preco === "number" &&
+            Number.isFinite(item.preco) &&
+            typeof item.unidade === "string" &&
+            Number.isInteger(item.quantidade) &&
+            item.quantidade > 0
+          ));
+        }
+      }
+    } catch {
+      localStorage.removeItem("agroinova-mercado-carrinho");
+    } finally {
+> C:\Projetos\agroinova-angola\app\mercado\page.tsx:240:      localStorage.removeItem("agroinova-mercado-carrinho");
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:241:    } finally {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:242:      setCarrinhoCarregado(true);
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:243:    }
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:244:  }, []);
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:245:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:246:  useEffect(() => {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:247:    if (carrinhoCarregado) {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:248:      localStorage.setItem(
+            Number.isFinite(item.preco) &&
+            typeof item.unidade === "string" &&
+            Number.isInteger(item.quantidade) &&
+            item.quantidade > 0
+          ));
+        }
+      }
+    } catch {
+    } finally {
+      setCarrinhoCarregado(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (carrinhoCarregado) {
+      localStorage.setItem(
+        "agroinova-mercado-carrinho",
+        JSON.stringify(carrinho),
+      );
+    }
+  }, [carrinho, carrinhoCarregado]);
+
+  function adicionarAoCarrinho(produto: Produto) {
+    const preco = produto.preco;
+
+    if (
+> C:\Projetos\agroinova-angola\app\mercado\page.tsx:249:        "agroinova-mercado-carrinho",
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:250:        JSON.stringify(carrinho),
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:251:      );
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:252:    }
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:253:  }, [carrinho, carrinhoCarregado]);
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:254:
+    } finally {
+      setCarrinhoCarregado(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (carrinhoCarregado) {
+      localStorage.setItem(
+        JSON.stringify(carrinho),
+      );
+    }
+  }, [carrinho, carrinhoCarregado]);
+
+  function adicionarAoCarrinho(produto: Produto) {
+    const preco = produto.preco;
+
+    if (
+      produto.demonstracao ||
+      preco === null ||
+      !Number.isFinite(preco) ||
+      produto.negociavel
+    ) return;
+
+    setCarrinho((actual) => {
+      const existente = actual.find((item) => item.id === produto.id);
+
+> C:\Projetos\agroinova-angola\app\mercado\page.tsx:255:  function adicionarAoCarrinho(produto: Produto) {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:256:    const preco = produto.preco;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:257:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:258:    if (
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:259:      produto.demonstracao ||
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:260:      preco === null ||
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:261:      !Number.isFinite(preco) ||
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:262:      produto.negociavel
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:263:    ) return;
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:264:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:265:    setCarrinho((actual) => {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:266:      const existente = actual.find((item) => item.id === produto.id);
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:267:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:268:      if (existente) {
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:269:        return actual.map((item) =>
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:270:          item.id === produto.id
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:271:            ? { ...item, quantidade: item.quantidade + 1 }
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:272:            : item
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:273:        );
+    if (carrinhoCarregado) {
+      localStorage.setItem(
+        "agroinova-mercado-carrinho",
+        JSON.stringify(carrinho),
+      );
+    }
+  }, [carrinho, carrinhoCarregado]);
+
+    const preco = produto.preco;
+
+    if (
+      produto.demonstracao ||
+      preco === null ||
+      !Number.isFinite(preco) ||
+      produto.negociavel
+    ) return;
+
+    setCarrinho((actual) => {
+      const existente = actual.find((item) => item.id === produto.id);
+
+      if (existente) {
+        return actual.map((item) =>
+          item.id === produto.id
+            ? { ...item, quantidade: item.quantidade + 1 }
+            : item
+        );
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:846:                    produto.preco !== null &&
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:847:                    !produto.negociavel && (
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:848:                      <div className="mt-3 flex items-center gap-2">
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:849:                        <button
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:850:                          type="button"
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:851:                          onClick={() => adicionarAoCarrinho(produto)}
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:852:                          className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-green-700 bg-green-50 px-3 py-3 text-sm font-bold text-green-800 transition hover:bg-green-100"
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:853:                        >
+> C:\Projetos\agroinova-angola\app\mercado\page.tsx:854:                          Adicionar ao carrinho
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:855:                        </button>
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:856:
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:857:                        <Link
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:858:                          href="/mercado/checkout"
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:859:                          className="flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-800"
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:860:                        >
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:861:                          Carrinho ({totalArtigosCarrinho})
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:862:                        </Link>
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:863:                      </div>
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:864:                    )}
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:865:                  {produto.demonstracao ? (
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:866:                    <p className="mt-4 block w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-900">
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:867:                      Anúncio de demonstração
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:868:                    </p>
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:869:                  ) : (
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:870:                    <Link
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:871:                      href={`/mercado/produto/${encodeURIComponent(produto.id)}`}
+  C:\Projetos\agroinova-angola\app\mercado\page.tsx:872:                      className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-800"
+                    produto.preco !== null &&
+                    !produto.negociavel && (
+                      <div className="mt-3 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => adicionarAoCarrinho(produto)}
+                          className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-green-700 bg-green-50 px-3 py-3 text-sm font-bold text-green-800 transition hover:bg-green-100"
+                        >
+                        </button>
+
+                        <Link
+                          href="/mercado/checkout"
+                          className="flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-800"
+                        >
+                          Carrinho ({totalArtigosCarrinho})
+                        </Link>
+                      </div>
+                    )}
+                  {produto.demonstracao ? (
+                    <p className="mt-4 block w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-900">
+                      Anúncio de demonstração
+                    </p>
+                  ) : (
+                    <Link
+                      href={`/mercado/produto/${encodeURIComponent(produto.id)}`}
+                      className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-800"
+
+========== app\mercado\checkout\page.tsx ==========
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:1:"use client";
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:2:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:3:import { useEffect, useState, type FormEvent } from "react";
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:4:import { useRouter } from "next/navigation";
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:5:
+> C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:6:type ItemCarrinho = {
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:7:  id: string;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:8:  nome: string;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:9:  preco: number;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:10:  unidade: string;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:11:  quantidade: number;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:12:};
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:13:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:14:type DadosEntrega = {
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:15:  destinatario: string;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:16:  telefone_entrega: string;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:17:  provincia_entrega: string;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:18:  municipio_entrega: string;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:19:  endereco_entrega: string;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:20:  instrucoes_entrega: string;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:21:};
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:22:
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+
+  id: string;
+  nome: string;
+  preco: number;
+  unidade: string;
+  quantidade: number;
+};
+
+type DadosEntrega = {
+  destinatario: string;
+  telefone_entrega: string;
+  provincia_entrega: string;
+  municipio_entrega: string;
+  endereco_entrega: string;
+  instrucoes_entrega: string;
+};
+
+const CHAVE_CARRINHO = "agroinova-mercado-carrinho";
+
+> C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:23:const CHAVE_CARRINHO = "agroinova-mercado-carrinho";
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:24:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:25:const dadosIniciais: DadosEntrega = {
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:26:  destinatario: "",
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:27:  telefone_entrega: "",
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:28:  provincia_entrega: "",
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:29:  municipio_entrega: "",
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:30:  endereco_entrega: "",
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:31:  instrucoes_entrega: "",
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:32:};
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:33:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:34:function formatarPreco(valor: number) {
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:35:  return new Intl.NumberFormat("pt-AO", {
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:36:    style: "currency",
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:37:    currency: "AOA",
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:38:    maximumFractionDigits: 2,
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:39:  }).format(valor);
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:40:}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:41:
+  destinatario: string;
+  telefone_entrega: string;
+  provincia_entrega: string;
+  municipio_entrega: string;
+  endereco_entrega: string;
+  instrucoes_entrega: string;
+};
+
+
+const dadosIniciais: DadosEntrega = {
+  destinatario: "",
+  telefone_entrega: "",
+  provincia_entrega: "",
+  municipio_entrega: "",
+  endereco_entrega: "",
+  instrucoes_entrega: "",
+};
+
+function formatarPreco(valor: number) {
+  return new Intl.NumberFormat("pt-AO", {
+    style: "currency",
+    currency: "AOA",
+    maximumFractionDigits: 2,
+  }).format(valor);
+}
+
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:115:      )
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:116:    );
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:117:  }
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:118:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:119:  function removerProduto(id: string) {
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:120:    setCarrinho((actual) => actual.filter((item) => item.id !== id));
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:121:  }
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:122:
+> C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:123:  const subtotalIndicativo = carrinho.reduce(
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:124:    (total, item) => total + item.preco * item.quantidade,
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:125:    0
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:126:  );
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:127:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:128:  const totalArtigos = carrinho.reduce(
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:129:    (total, item) => total + item.quantidade,
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:130:    0
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:131:  );
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:132:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:133:  const descontoCalculado = Math.min(
+      )
+    );
+  }
+
+  function removerProduto(id: string) {
+    setCarrinho((actual) => actual.filter((item) => item.id !== id));
+  }
+
+    (total, item) => total + item.preco * item.quantidade,
+    0
+  );
+
+  const totalArtigos = carrinho.reduce(
+    (total, item) => total + item.quantidade,
+    0
+  );
+
+  const descontoCalculado = Math.min(
+    subtotalIndicativo,
+    subtotalIndicativo * (CONFIGURACAO_CHECKOUT.descontoPercentual / 100) +
+      CONFIGURACAO_CHECKOUT.descontoFixo
+  );
+
+  const subtotalComDesconto = Math.max(
+    0,
+    subtotalIndicativo - descontoCalculado
+> C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:134:    subtotalIndicativo,
+  );
+
+  const totalArtigos = carrinho.reduce(
+    (total, item) => total + item.quantidade,
+    0
+  );
+
+  const descontoCalculado = Math.min(
+    subtotalIndicativo * (CONFIGURACAO_CHECKOUT.descontoPercentual / 100) +
+      CONFIGURACAO_CHECKOUT.descontoFixo
+  );
+
+  const subtotalComDesconto = Math.max(
+    0,
+    subtotalIndicativo - descontoCalculado
+  );
+
+  const taxaPagamentoPercentual =
+    CONFIGURACAO_CHECKOUT.taxasPagamento[metodoPagamento] ?? 0;
+
+  const taxaPagamentoCalculada =
+    subtotalComDesconto * (taxaPagamentoPercentual / 100);
+
+  const totalFinalIndicativo =
+    subtotalComDesconto + taxaPagamentoCalculada;
+
+> C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:135:    subtotalIndicativo * (CONFIGURACAO_CHECKOUT.descontoPercentual / 100) +
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:136:      CONFIGURACAO_CHECKOUT.descontoFixo
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:137:  );
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:138:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:139:  const subtotalComDesconto = Math.max(
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:140:    0,
+
+  const totalArtigos = carrinho.reduce(
+    (total, item) => total + item.quantidade,
+    0
+  );
+
+  const descontoCalculado = Math.min(
+    subtotalIndicativo,
+      CONFIGURACAO_CHECKOUT.descontoFixo
+  );
+
+  const subtotalComDesconto = Math.max(
+    0,
+    subtotalIndicativo - descontoCalculado
+  );
+
+  const taxaPagamentoPercentual =
+    CONFIGURACAO_CHECKOUT.taxasPagamento[metodoPagamento] ?? 0;
+
+  const taxaPagamentoCalculada =
+    subtotalComDesconto * (taxaPagamentoPercentual / 100);
+
+  const totalFinalIndicativo =
+    subtotalComDesconto + taxaPagamentoCalculada;
+
+  const comissaoAgroinovaCalculada =
+> C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:141:    subtotalIndicativo - descontoCalculado
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:142:  );
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:143:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:144:  const taxaPagamentoPercentual =
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:145:    CONFIGURACAO_CHECKOUT.taxasPagamento[metodoPagamento] ?? 0;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:146:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:147:  const taxaPagamentoCalculada =
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:148:    subtotalComDesconto * (taxaPagamentoPercentual / 100);
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:149:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:150:  const totalFinalIndicativo =
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:151:    subtotalComDesconto + taxaPagamentoCalculada;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:152:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:153:  const comissaoAgroinovaCalculada =
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:154:    Math.round(
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:155:      (subtotalComDesconto *
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:156:        (CONFIGURACAO_CHECKOUT.comissaoAgroinovaPercentual / 100) +
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:157:        Number.EPSILON) *
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:158:        100
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:159:    ) / 100;
+  const descontoCalculado = Math.min(
+    subtotalIndicativo,
+    subtotalIndicativo * (CONFIGURACAO_CHECKOUT.descontoPercentual / 100) +
+      CONFIGURACAO_CHECKOUT.descontoFixo
+  );
+
+  const subtotalComDesconto = Math.max(
+    0,
+  );
+
+  const taxaPagamentoPercentual =
+    CONFIGURACAO_CHECKOUT.taxasPagamento[metodoPagamento] ?? 0;
+
+  const taxaPagamentoCalculada =
+    subtotalComDesconto * (taxaPagamentoPercentual / 100);
+
+  const totalFinalIndicativo =
+    subtotalComDesconto + taxaPagamentoCalculada;
+
+  const comissaoAgroinovaCalculada =
+    Math.round(
+      (subtotalComDesconto *
+        (CONFIGURACAO_CHECKOUT.comissaoAgroinovaPercentual / 100) +
+        Number.EPSILON) *
+        100
+    ) / 100;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:160:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:161:  const liquidoVendedoresIndicativo =
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:162:    Math.round(
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:163:      (subtotalComDesconto - comissaoAgroinovaCalculada + Number.EPSILON) *
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:164:        100
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:165:    ) / 100;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:166:
+> C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:167:  async function submeterCheckout(event: FormEvent<HTMLFormElement>) {
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:168:    event.preventDefault();
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:169:    setErro("");
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:170:    setSucesso("");
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:171:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:172:    if (!metodoPagamento) {
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:173:      setErro("Selecciona um método de pagamento para continuar.");
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:174:      return;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:175:    }
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:176:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:177:    setErro(
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:178:      "O método seleccionado ainda não está conectado ao sistema de pagamentos da AGROINOVA ANGOLA. A finalização de compras estará disponível após a integração com a EMIS e os respectivos prestadores. O teu carrinho foi preservado."
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:179:    );
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:180:    return;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:181:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:182:    if (carrinho.length === 0) {
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:183:      setErro("O carrinho está vazio.");
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:184:      return;
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:185:    }
+    ) / 100;
+
+  const liquidoVendedoresIndicativo =
+    Math.round(
+      (subtotalComDesconto - comissaoAgroinovaCalculada + Number.EPSILON) *
+        100
+    ) / 100;
+
+    event.preventDefault();
+    setErro("");
+    setSucesso("");
+
+    if (!metodoPagamento) {
+      setErro("Selecciona um método de pagamento para continuar.");
+      return;
+    }
+
+    setErro(
+      "O método seleccionado ainda não está conectado ao sistema de pagamentos da AGROINOVA ANGOLA. A finalização de compras estará disponível após a integração com a EMIS e os respectivos prestadores. O teu carrinho foi preservado."
+    );
+    return;
+
+    if (carrinho.length === 0) {
+      setErro("O carrinho está vazio.");
+      return;
+    }
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:355:                    </div>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:356:                  </article>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:357:                ))}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:358:              </div>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:359:            </section>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:360:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:361:            <form
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:362:              id="formulario-checkout"
+> C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:363:              onSubmit={submeterCheckout}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:364:              className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:365:            >
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:366:              <h2 className="mb-5 text-xl font-bold text-slate-900">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:367:                Dados de entrega
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:368:              </h2>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:369:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:370:              <div className="grid gap-5 sm:grid-cols-2">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:371:                <div className="sm:col-span-2">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:372:                  <label htmlFor="destinatario" className="mb-2 block text-sm font-semibold text-slate-700">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:373:                    Nome do destinatário
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:374:                  </label>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:375:                  <input
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:376:                    id="destinatario"
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:377:                    required
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:378:                    minLength={3}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:379:                    maxLength={120}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:380:                    value={dados.destinatario}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:381:                    onChange={(event) => actualizarCampo("destinatario", event.target.value)}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <form
+              id="formulario-checkout"
+              className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+            >
+              <h2 className="mb-5 text-xl font-bold text-slate-900">
+                Dados de entrega
+              </h2>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label htmlFor="destinatario" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Nome do destinatário
+                  </label>
+                  <input
+                    id="destinatario"
+                    required
+                    minLength={3}
+                    maxLength={120}
+                    value={dados.destinatario}
+                    onChange={(event) => actualizarCampo("destinatario", event.target.value)}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:658:            </div>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:659:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:660:            <div className="my-5 border-t border-slate-200" />
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:661:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:662:            <div className="space-y-3 text-sm">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:663:              <div className="flex justify-between gap-4 text-slate-600">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:664:                <span>Subtotal dos produtos</span>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:665:                <span className="font-medium text-slate-900">
+> C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:666:                  {formatarPreco(subtotalIndicativo)}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:667:                </span>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:668:              </div>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:669:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:670:              <div className="flex justify-between gap-4 text-slate-600">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:671:                <span>Desconto</span>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:672:                <span className="font-medium text-green-700">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:673:                  - {formatarPreco(descontoCalculado)}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:674:                </span>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:675:              </div>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:676:
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:677:              <div className="flex justify-between gap-4 text-slate-600">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:678:                <span>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:679:                  Taxa do método
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:680:                  {metodoPagamento ? ` (${taxaPagamentoPercentual}%)` : ""}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:681:                </span>
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:682:                <span className="font-medium text-slate-900">
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:683:                  {formatarPreco(taxaPagamentoCalculada)}
+  C:\Projetos\agroinova-angola\app\mercado\checkout\page.tsx:684:                </span>
+            </div>
+
+            <div className="my-5 border-t border-slate-200" />
+
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between gap-4 text-slate-600">
+                <span>Subtotal dos produtos</span>
+                <span className="font-medium text-slate-900">
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-4 text-slate-600">
+                <span>Desconto</span>
+                <span className="font-medium text-green-700">
+                  - {formatarPreco(descontoCalculado)}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-4 text-slate-600">
+                <span>
+                  Taxa do método
+                  {metodoPagamento ? ` (${taxaPagamentoPercentual}%)` : ""}
+                </span>
+                <span className="font-medium text-slate-900">
+                  {formatarPreco(taxaPagamentoCalculada)}
+                </span>
+
+========== app\api\mercado\encomendas\route.ts ==========
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:301:    if (!perfilVendedor) {
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:302:      return erro("Não tens um perfil de vendedor activo.", 403);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:303:    }
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:304:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:305:    const admin = obterSupabaseAdmin();
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:306:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:307:    const { data: encomenda, error: erroConsulta } = await admin
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:308:      .from("mercado_encomendas")
+> C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:309:      .select("id, vendedor_id, estado, estado_pagamento, stock_reposto")
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:310:      .eq("id", encomendaId)
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:311:      .maybeSingle();
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:312:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:313:    if (erroConsulta) {
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:314:      console.error("Erro ao consultar encomenda:", erroConsulta.message);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:315:      return erro("Não foi possível consultar a encomenda.", 500);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:316:    }
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:317:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:318:    if (!encomenda || encomenda.vendedor_id !== perfilVendedor.id) {
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:319:      return erro("Não tens autorização para gerir esta encomenda.", 403);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:320:    }
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:321:
+    if (!perfilVendedor) {
+      return erro("Não tens um perfil de vendedor activo.", 403);
+    }
+
+    const admin = obterSupabaseAdmin();
+
+    const { data: encomenda, error: erroConsulta } = await admin
+      .from("mercado_encomendas")
+      .eq("id", encomendaId)
+      .maybeSingle();
+
+    if (erroConsulta) {
+      console.error("Erro ao consultar encomenda:", erroConsulta.message);
+      return erro("Não foi possível consultar a encomenda.", 500);
+    }
+
+    if (!encomenda || encomenda.vendedor_id !== perfilVendedor.id) {
+      return erro("Não tens autorização para gerir esta encomenda.", 403);
+    }
+
+    if (encomenda.estado_pagamento !== "pago") {
+      return erro("Só podes gerir encomendas com pagamento confirmado.", 409);
+    }
+
+    if (encomenda.stock_reposto) {
+      return erro("Esta encomenda já não tem uma reserva de stock válida.", 409);
+> C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:322:    if (encomenda.estado_pagamento !== "pago") {
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:323:      return erro("Só podes gerir encomendas com pagamento confirmado.", 409);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:324:    }
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:325:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:326:    if (encomenda.stock_reposto) {
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:327:      return erro("Esta encomenda já não tem uma reserva de stock válida.", 409);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:328:    }
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:329:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:330:    const estadoEsperado = transicoes[encomenda.estado];
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:331:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:332:    if (!estadoEsperado || estadoEsperado !== novoEstado) {
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:333:      return erro("Esta alteração não corresponde à próxima etapa da encomenda.", 409);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:334:    }
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:335:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:336:    const { data: actualizada, error: erroActualizacao } = await admin
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:337:      .from("mercado_encomendas")
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:338:      .update({
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:339:        estado: novoEstado,
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:340:        atualizado_em: new Date().toISOString(),
+      console.error("Erro ao consultar encomenda:", erroConsulta.message);
+      return erro("Não foi possível consultar a encomenda.", 500);
+    }
+
+    if (!encomenda || encomenda.vendedor_id !== perfilVendedor.id) {
+      return erro("Não tens autorização para gerir esta encomenda.", 403);
+    }
+
+      return erro("Só podes gerir encomendas com pagamento confirmado.", 409);
+    }
+
+    if (encomenda.stock_reposto) {
+      return erro("Esta encomenda já não tem uma reserva de stock válida.", 409);
+    }
+
+    const estadoEsperado = transicoes[encomenda.estado];
+
+    if (!estadoEsperado || estadoEsperado !== novoEstado) {
+      return erro("Esta alteração não corresponde à próxima etapa da encomenda.", 409);
+    }
+
+    const { data: actualizada, error: erroActualizacao } = await admin
+      .from("mercado_encomendas")
+      .update({
+        estado: novoEstado,
+        atualizado_em: new Date().toISOString(),
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:341:      })
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:342:      .eq("id", encomendaId)
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:343:      .eq("vendedor_id", perfilVendedor.id)
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:344:      .eq("estado", encomenda.estado)
+> C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:345:      .eq("estado_pagamento", "pago")
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:346:      .eq("stock_reposto", false)
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:347:      .select("id, estado")
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:348:      .maybeSingle();
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:349:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:350:    if (erroActualizacao) {
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:351:      console.error("Erro ao actualizar encomenda:", erroActualizacao.message);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:352:      return erro("Não foi possível actualizar o estado da encomenda.", 500);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:353:    }
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:354:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:355:    if (!actualizada) {
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:356:      return erro("A encomenda foi alterada entretanto. Actualiza a página.", 409);
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:357:    }
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:358:
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:359:    return NextResponse.json({
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:360:      mensagem: "Estado da encomenda actualizado com sucesso.",
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:361:      encomenda: actualizada,
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:362:    });
+  C:\Projetos\agroinova-angola\app\api\mercado\encomendas\route.ts:363:  } catch (error) {
+      .from("mercado_encomendas")
+      .update({
+        estado: novoEstado,
+        atualizado_em: new Date().toISOString(),
+      })
+      .eq("id", encomendaId)
+      .eq("vendedor_id", perfilVendedor.id)
+      .eq("estado", encomenda.estado)
+      .eq("stock_reposto", false)
+      .select("id, estado")
+      .maybeSingle();
+
+    if (erroActualizacao) {
+      console.error("Erro ao actualizar encomenda:", erroActualizacao.message);
+      return erro("Não foi possível actualizar o estado da encomenda.", 500);
+    }
+
+    if (!actualizada) {
+      return erro("A encomenda foi alterada entretanto. Actualiza a página.", 409);
+    }
+
+    return NextResponse.json({
+      mensagem: "Estado da encomenda actualizado com sucesso.",
+      encomenda: actualizada,
+    });
+  } catch (error) {
+
+========== supabase\migrations\20261213_mercado_encomendas.sql ==========
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:10:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:11:    destinatario TEXT NOT NULL,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:12:    telefone_entrega TEXT NOT NULL,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:13:    provincia_entrega TEXT NOT NULL,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:14:    municipio_entrega TEXT NOT NULL,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:15:    endereco_entrega TEXT NOT NULL,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:16:    instrucoes_entrega TEXT,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:17:
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:18:    subtotal NUMERIC(14,2) NOT NULL CHECK (subtotal >= 0),
+
+    destinatario TEXT NOT NULL,
+    telefone_entrega TEXT NOT NULL,
+    provincia_entrega TEXT NOT NULL,
+    municipio_entrega TEXT NOT NULL,
+    endereco_entrega TEXT NOT NULL,
+    instrucoes_entrega TEXT,
+
+    custo_entrega NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (custo_entrega >= 0),
+    total NUMERIC(14,2) NOT NULL CHECK (total >= 0),
+    moeda TEXT NOT NULL DEFAULT 'AOA',
+
+    estado TEXT NOT NULL DEFAULT 'aguardando_pagamento'
+        CHECK (estado IN (
+            'aguardando_pagamento',
+            'pago',
+            'em_preparacao',
+            'enviado',
+            'entregue',
+            'cancelado'
+        )),
+
+    metodo_pagamento TEXT NOT NULL DEFAULT 'demonstracao'
+        CHECK (metodo_pagamento IN (
+            'demonstracao',
+            'referencia',
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:19:    custo_entrega NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (custo_entrega >= 0),
+    destinatario TEXT NOT NULL,
+    telefone_entrega TEXT NOT NULL,
+    provincia_entrega TEXT NOT NULL,
+    municipio_entrega TEXT NOT NULL,
+    endereco_entrega TEXT NOT NULL,
+    instrucoes_entrega TEXT,
+
+    subtotal NUMERIC(14,2) NOT NULL CHECK (subtotal >= 0),
+    total NUMERIC(14,2) NOT NULL CHECK (total >= 0),
+    moeda TEXT NOT NULL DEFAULT 'AOA',
+
+    estado TEXT NOT NULL DEFAULT 'aguardando_pagamento'
+        CHECK (estado IN (
+            'aguardando_pagamento',
+            'pago',
+            'em_preparacao',
+            'enviado',
+            'entregue',
+            'cancelado'
+        )),
+
+    metodo_pagamento TEXT NOT NULL DEFAULT 'demonstracao'
+        CHECK (metodo_pagamento IN (
+            'demonstracao',
+            'referencia',
+            'multicaixa_express',
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:20:    total NUMERIC(14,2) NOT NULL CHECK (total >= 0),
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:21:    moeda TEXT NOT NULL DEFAULT 'AOA',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:22:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:23:    estado TEXT NOT NULL DEFAULT 'aguardando_pagamento'
+    telefone_entrega TEXT NOT NULL,
+    provincia_entrega TEXT NOT NULL,
+    municipio_entrega TEXT NOT NULL,
+    endereco_entrega TEXT NOT NULL,
+    instrucoes_entrega TEXT,
+
+    subtotal NUMERIC(14,2) NOT NULL CHECK (subtotal >= 0),
+    custo_entrega NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (custo_entrega >= 0),
+    moeda TEXT NOT NULL DEFAULT 'AOA',
+
+    estado TEXT NOT NULL DEFAULT 'aguardando_pagamento'
+        CHECK (estado IN (
+            'aguardando_pagamento',
+            'pago',
+            'em_preparacao',
+            'enviado',
+            'entregue',
+            'cancelado'
+        )),
+
+    metodo_pagamento TEXT NOT NULL DEFAULT 'demonstracao'
+        CHECK (metodo_pagamento IN (
+            'demonstracao',
+            'referencia',
+            'multicaixa_express',
+            'unitel_money',
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:24:        CHECK (estado IN (
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:25:            'aguardando_pagamento',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:26:            'pago',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:27:            'em_preparacao',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:28:            'enviado',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:29:            'entregue',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:30:            'cancelado'
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:31:        )),
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:32:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:33:    metodo_pagamento TEXT NOT NULL DEFAULT 'demonstracao'
+    instrucoes_entrega TEXT,
+
+    subtotal NUMERIC(14,2) NOT NULL CHECK (subtotal >= 0),
+    custo_entrega NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (custo_entrega >= 0),
+    total NUMERIC(14,2) NOT NULL CHECK (total >= 0),
+    moeda TEXT NOT NULL DEFAULT 'AOA',
+
+    estado TEXT NOT NULL DEFAULT 'aguardando_pagamento'
+            'aguardando_pagamento',
+            'pago',
+            'em_preparacao',
+            'enviado',
+            'entregue',
+            'cancelado'
+        )),
+
+    metodo_pagamento TEXT NOT NULL DEFAULT 'demonstracao'
+        CHECK (metodo_pagamento IN (
+            'demonstracao',
+            'referencia',
+            'multicaixa_express',
+            'unitel_money',
+            'outro'
+        )),
+
+    estado_pagamento TEXT NOT NULL DEFAULT 'demonstracao_pendente'
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:34:        CHECK (metodo_pagamento IN (
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:35:            'demonstracao',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:36:            'referencia',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:37:            'multicaixa_express',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:38:            'unitel_money',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:39:            'outro'
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:40:        )),
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:41:
+            'pago',
+            'em_preparacao',
+            'enviado',
+            'entregue',
+            'cancelado'
+        )),
+
+    metodo_pagamento TEXT NOT NULL DEFAULT 'demonstracao'
+            'demonstracao',
+            'referencia',
+            'multicaixa_express',
+            'unitel_money',
+            'outro'
+        )),
+
+    estado_pagamento TEXT NOT NULL DEFAULT 'demonstracao_pendente'
+        CHECK (estado_pagamento IN (
+            'demonstracao_pendente',
+            'pendente',
+            'pago',
+            'falhado',
+            'cancelado',
+            'reembolsado'
+        )),
+
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:42:    estado_pagamento TEXT NOT NULL DEFAULT 'demonstracao_pendente'
+        CHECK (metodo_pagamento IN (
+            'demonstracao',
+            'referencia',
+            'multicaixa_express',
+            'unitel_money',
+            'outro'
+        )),
+
+        CHECK (estado_pagamento IN (
+            'demonstracao_pendente',
+            'pendente',
+            'pago',
+            'falhado',
+            'cancelado',
+            'reembolsado'
+        )),
+
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    reserva_expira_em TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 minutes'),
+    stock_reposto BOOLEAN NOT NULL DEFAULT FALSE,
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE public.mercado_encomenda_itens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    encomenda_id UUID NOT NULL
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:43:        CHECK (estado_pagamento IN (
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:44:            'demonstracao_pendente',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:45:            'pendente',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:46:            'pago',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:47:            'falhado',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:48:            'cancelado',
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:49:            'reembolsado'
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:50:        )),
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:51:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:52:    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:53:    reserva_expira_em TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 minutes'),
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:54:    stock_reposto BOOLEAN NOT NULL DEFAULT FALSE,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:55:    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:56:);
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:57:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:58:CREATE TABLE public.mercado_encomenda_itens (
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:59:    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:60:    encomenda_id UUID NOT NULL
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:61:        REFERENCES public.mercado_encomendas(id) ON DELETE CASCADE,
+            'demonstracao',
+            'referencia',
+            'multicaixa_express',
+            'unitel_money',
+            'outro'
+        )),
+
+    estado_pagamento TEXT NOT NULL DEFAULT 'demonstracao_pendente'
+            'demonstracao_pendente',
+            'pendente',
+            'pago',
+            'falhado',
+            'cancelado',
+            'reembolsado'
+        )),
+
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    reserva_expira_em TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 minutes'),
+    stock_reposto BOOLEAN NOT NULL DEFAULT FALSE,
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE public.mercado_encomenda_itens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    encomenda_id UUID NOT NULL
+        REFERENCES public.mercado_encomendas(id) ON DELETE CASCADE,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:62:    produto_id UUID
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:63:        REFERENCES public.mercado_produtos(id) ON DELETE SET NULL,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:64:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:65:    nome_produto TEXT NOT NULL,
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:66:    unidade TEXT NOT NULL,
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:67:    quantidade NUMERIC(14,3) NOT NULL CHECK (quantidade > 0),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    encomenda_id UUID NOT NULL
+        REFERENCES public.mercado_encomendas(id) ON DELETE CASCADE,
+    produto_id UUID
+        REFERENCES public.mercado_produtos(id) ON DELETE SET NULL,
+
+    nome_produto TEXT NOT NULL,
+    unidade TEXT NOT NULL,
+    preco_unitario NUMERIC(14,2) NOT NULL CHECK (preco_unitario >= 0),
+    subtotal NUMERIC(14,2) NOT NULL CHECK (subtotal >= 0),
+
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_mercado_encomendas_comprador
+    ON public.mercado_encomendas (comprador_id, criado_em DESC);
+
+CREATE INDEX idx_mercado_encomendas_vendedor
+    ON public.mercado_encomendas (vendedor_id, criado_em DESC);
+
+CREATE INDEX idx_mercado_encomendas_grupo
+    ON public.mercado_encomendas (grupo_compra_id);
+
+CREATE INDEX idx_mercado_encomenda_itens_encomenda
+    ON public.mercado_encomenda_itens (encomenda_id);
+
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:68:    preco_unitario NUMERIC(14,2) NOT NULL CHECK (preco_unitario >= 0),
+    encomenda_id UUID NOT NULL
+        REFERENCES public.mercado_encomendas(id) ON DELETE CASCADE,
+    produto_id UUID
+        REFERENCES public.mercado_produtos(id) ON DELETE SET NULL,
+
+    nome_produto TEXT NOT NULL,
+    unidade TEXT NOT NULL,
+    quantidade NUMERIC(14,3) NOT NULL CHECK (quantidade > 0),
+    subtotal NUMERIC(14,2) NOT NULL CHECK (subtotal >= 0),
+
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_mercado_encomendas_comprador
+    ON public.mercado_encomendas (comprador_id, criado_em DESC);
+
+CREATE INDEX idx_mercado_encomendas_vendedor
+    ON public.mercado_encomendas (vendedor_id, criado_em DESC);
+
+CREATE INDEX idx_mercado_encomendas_grupo
+    ON public.mercado_encomendas (grupo_compra_id);
+
+CREATE INDEX idx_mercado_encomenda_itens_encomenda
+    ON public.mercado_encomenda_itens (encomenda_id);
+
+ALTER TABLE public.mercado_encomendas
+> C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:69:    subtotal NUMERIC(14,2) NOT NULL CHECK (subtotal >= 0),
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:70:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:71:    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:72:);
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:73:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:74:CREATE INDEX idx_mercado_encomendas_comprador
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:75:    ON public.mercado_encomendas (comprador_id, criado_em DESC);
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:76:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:77:CREATE INDEX idx_mercado_encomendas_vendedor
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:78:    ON public.mercado_encomendas (vendedor_id, criado_em DESC);
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:79:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:80:CREATE INDEX idx_mercado_encomendas_grupo
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:81:    ON public.mercado_encomendas (grupo_compra_id);
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:82:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:83:CREATE INDEX idx_mercado_encomenda_itens_encomenda
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:84:    ON public.mercado_encomenda_itens (encomenda_id);
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:85:
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:86:ALTER TABLE public.mercado_encomendas
+  C:\Projetos\agroinova-angola\supabase\migrations\20261213_mercado_encomendas.sql:87:    ENABLE ROW LEVEL SECURITY;
+        REFERENCES public.mercado_encomendas(id) ON DELETE CASCADE,
+    produto_id UUID
+        REFERENCES public.mercado_produtos(id) ON DELETE SET NULL,
+
+    nome_produto TEXT NOT NULL,
+    unidade TEXT NOT NULL,
+    quantidade NUMERIC(14,3) NOT NULL CHECK (quantidade > 0),
+    preco_unitario NUMERIC(14,2) NOT NULL CHECK (preco_unitario >= 0),
+
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_mercado_encomendas_comprador
+    ON public.mercado_encomendas (comprador_id, criado_em DESC);
+
+CREATE INDEX idx_mercado_encomendas_vendedor
+    ON public.mercado_encomendas (vendedor_id, criado_em DESC);
+
+CREATE INDEX idx_mercado_encomendas_grupo
+    ON public.mercado_encomendas (grupo_compra_id);
+
+CREATE INDEX idx_mercado_encomenda_itens_encomenda
+    ON public.mercado_encomenda_itens (encomenda_id);
+
+ALTER TABLE public.mercado_encomendas
+    ENABLE ROW LEVEL SECURITY;
