@@ -24,6 +24,7 @@ const acessos = [
   { nome: "Províncias", rota: "/provincias" },
   { nome: "Notícias", rota: "/noticias" },
   { nome: "Mercado", rota: "/mercado" },
+  { nome: "Corredor do Lobito", rota: "/corredor-lobito" },
 ];
 
 const idiomas = [

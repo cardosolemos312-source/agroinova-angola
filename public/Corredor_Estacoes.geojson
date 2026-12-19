@@ -1,0 +1,153 @@
+﻿{
+    "type":  "FeatureCollection",
+    "name":  "Estacoes_Principais_CFB",
+    "features":  [
+                     {
+                         "properties":  {
+                                            "osm_ref":  "way/474385268",
+                                            "pk_oficial":  0,
+                                            "fonte":  "OpenStreetMap / Mapcarta",
+                                            "provincia":  "Benguela",
+                                            "nome":  "Estação do Lobito",
+                                            "categoria":  "Estação principal"
+                                        },
+                         "type":  "Feature",
+                         "geometry":  {
+                                          "coordinates":  [
+                                                              13.55239,
+                                                              -12.33953
+                                                          ],
+                                          "type":  "Point"
+                                      }
+                     },
+                     {
+                         "properties":  {
+                                            "osm_ref":  "node/4104403932",
+                                            "pk_oficial":  null,
+                                            "fonte":  "OpenStreetMap / Mapcarta",
+                                            "provincia":  "Benguela",
+                                            "nome":  "Estação de Benguela",
+                                            "categoria":  "Estação ferroviária",
+                                            "pk_historico":  36,
+                                            "fonte_pk":  "Caminho de Ferro de Benguela - Lobito, página 34",
+                                            "estado_validacao":  "Referência histórica; PK actual não confirmado"
+                                        },
+                         "type":  "Feature",
+                         "geometry":  {
+                                          "coordinates":  [
+                                                              13.41206,
+                                                              -12.57717
+                                                          ],
+                                          "type":  "Point"
+                                      }
+                     },
+                     {
+                         "properties":  {
+                                            "osm_ref":  "way/736375654",
+                                            "pk_oficial":  372.66,
+                                            "fonte":  "OpenStreetMap / Mapcarta",
+                                            "provincia":  "Huambo",
+                                            "nome":  "Estação CFB Huambo",
+                                            "categoria":  "Estação principal"
+                                        },
+                         "type":  "Feature",
+                         "geometry":  {
+                                          "coordinates":  [
+                                                              15.74579,
+                                                              -12.76409
+                                                          ],
+                                          "type":  "Point"
+                                      }
+                     },
+                     {
+                         "properties":  {
+                                            "osm_ref":  "GeoNames/12235922",
+                                            "pk_oficial":  977.25,
+                                            "fonte":  "OpenStreetMap / Mapcarta",
+                                            "provincia":  "Moxico",
+                                            "nome":  "Estação de Luena",
+                                            "categoria":  "Estação principal"
+                                        },
+                         "type":  "Feature",
+                         "geometry":  {
+                                          "coordinates":  [
+                                                              19.7768,
+                                                              -11.85249
+                                                          ],
+                                          "type":  "Point"
+                                      }
+                     },
+                     {
+                         "properties":  {
+                                            "osm_ref":  "node/8746050618",
+                                            "pk_oficial":  1276.825,
+                                            "fonte":  "OpenStreetMap / Mapcarta",
+                                            "provincia":  "Moxico Leste",
+                                            "nome":  "Estação de Luau",
+                                            "categoria":  "Estação principal"
+                                        },
+                         "type":  "Feature",
+                         "geometry":  {
+                                          "coordinates":  [
+                                                              22.22639,
+                                                              -10.70491
+                                                          ],
+                                          "type":  "Point"
+                                      }
+                     },
+                     {
+                         "type":  "Feature",
+                         "properties":  {
+                                            "nome":  "Estação do Cubal",
+                                            "provincia":  "Benguela",
+                                            "categoria":  "Estação ferroviária",
+                                            "fonte":  "OpenStreetMap / Mapcarta",
+                                            "osm_ref":  "node/6894001457",
+                                            "pk_oficial":  151.48
+                                        },
+                         "geometry":  {
+                                          "type":  "Point",
+                                          "coordinates":  [
+                                                              14.24367,
+                                                              -13.04215
+                                                          ]
+                                      }
+                     },
+                     {
+                         "type":  "Feature",
+                         "properties":  {
+                                            "nome":  "Estação de Luacano",
+                                            "provincia":  "Moxico Leste",
+                                            "categoria":  "Estação ferroviária",
+                                            "fonte":  "OpenStreetMap / Mapcarta",
+                                            "osm_ref":  "node/13912971778",
+                                            "pk_oficial":  1183.688
+                                        },
+                         "geometry":  {
+                                          "type":  "Point",
+                                          "coordinates":  [
+                                                              21.65386,
+                                                              -11.21351
+                                                          ]
+                                      }
+                     },
+                     {
+                         "type":  "Feature",
+                         "properties":  {
+                                            "nome":  "Estação do Kuito",
+                                            "provincia":  "Bié",
+                                            "categoria":  "Estação principal",
+                                            "pk_oficial":  572.97,
+                                            "fonte":  "CFB / MINTRANS / OpenStreetMap",
+                                            "osm_ref":  "node/2028188403"
+                                        },
+                         "geometry":  {
+                                          "type":  "Point",
+                                          "coordinates":  [
+                                                              16.93768,
+                                                              -12.33255
+                                                          ]
+                                      }
+                     }
+                 ]
+}
