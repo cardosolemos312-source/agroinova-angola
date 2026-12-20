@@ -9,7 +9,6 @@ const equipa = [
   { nome: "Daniel Chicuamanga", cargo: "Desenvolvedor / Cyber Segurança" },
   { nome: "Heythan Lemos", cargo: "Futuro da AgroInova Angola" },
   { nome: "Luciano Lemos", cargo: "Mestre / Eng.º Agrónomo" },
-  { nome: "Bonifácio Vissetaca", cargo: "PhD, Professor Doutor" },
 ];
 
 const empresas = [
@@ -208,7 +207,7 @@ export default function Footer() {
           <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-5 text-xs text-gray-400 sm:flex-row sm:items-center sm:justify-between">
             <p>© {ano} AGROINOVA-ANGOLA. Todos os direitos reservados.</p>
             <p className="font-medium tracking-wide text-green-400">
-              Conhecimento · Tecnologia · Inovação
+              Conhecimento · Tecnologia · Inovação Agrícola
             </p>
           </div>
         </div>

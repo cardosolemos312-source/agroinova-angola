@@ -12,9 +12,10 @@ import {
 
 import GestaoTecnicos from "@/components/admin/GestaoTecnicos";
 import GestaoMercado from "@/components/admin/GestaoMercado";
+import GestaoCorredorLobito from "@/components/admin/GestaoCorredorLobito";
 
 type EstadoNoticia = "rascunho" | "publicada" | "arquivada";
-type SecaoAdmin = "visao-geral" | "noticias" | "tecnicos" | "mercado";
+type SecaoAdmin = "visao-geral" | "noticias" | "tecnicos" | "mercado" | "corredor-lobito";
 
 type Noticia = {
   id: string;
@@ -1170,12 +1171,60 @@ export default function AdminPage() {
 
 
               <button
+
+
                 type="button"
+
+
                 className="agro-admin-menu"
+
+
                 style={{
+
+
                   ...estilos.menuBotao,
-                  ...(secao === "mercado" ? estilos.menuAtivo : {}),
+
+
+                  ...(secao === "corredor-lobito" ? estilos.menuAtivo : {}),
+
+
                 }}
+
+
+                onClick={() => navegar("corredor-lobito")}
+
+
+              >
+
+
+                <span>▤</span> Corredor do Lobito
+
+
+              </button>
+
+
+
+              <button
+
+
+                type="button"
+
+
+                className="agro-admin-menu"
+
+
+                style={{
+
+
+                  ...estilos.menuBotao,
+
+
+                  ...(secao === "mercado" ? estilos.menuAtivo : {}),
+
+
+                }}
+
+
                 onClick={() => navegar("mercado")}
               >
                 <span>▦</span> Mercado AGROINOVA
@@ -1297,7 +1346,7 @@ export default function AdminPage() {
                   ? "Visão geral da plataforma"
                   : secao === "noticias"
                     ? "Gestão de notícias"
-                    : secao === "mercado" ? "Gestão do Mercado" : "Técnicos e investigadores"}
+                    : secao === "mercado" ? "Gestão do Mercado" : secao === "corredor-lobito" ? "Corredor do Lobito" : "Técnicos e investigadores"}
               </h1>
 
               <p style={estilos.subtitulo}>
@@ -1305,11 +1354,11 @@ export default function AdminPage() {
                   ? "Acompanhe os conteúdos registados na plataforma."
                   : secao === "noticias"
                     ? "Crie, edite, publique e organize as notícias."
-                    : secao === "mercado" ? "Analise, aprove, rejeite ou elimine anúncios submetidos pelos vendedores." : "Gira o directório de especialistas da AGROINOVA ANGOLA."}
+                    : secao === "mercado" ? "Analise, aprove, rejeite ou elimine anúncios submetidos pelos vendedores." : secao === "corredor-lobito" ? "Gestão dos dados territoriais, produtivos e logísticos do Corredor do Lobito." : "Gira o directório de especialistas da AGROINOVA ANGOLA."}
               </p>
             </div>
 
-            {secao !== "tecnicos" && secao !== "mercado" && (
+            {secao !== "tecnicos" && secao !== "mercado" && secao !== "corredor-lobito" && (
               <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
                 <button
                   type="button"
@@ -1349,7 +1398,7 @@ export default function AdminPage() {
               Terminar sessão
             </button>          </header>
 
-          {erro && !modalAberto && secao !== "tecnicos" && secao !== "mercado" && (
+          {erro && !modalAberto && secao !== "tecnicos" && secao !== "mercado" && secao !== "corredor-lobito" && (
             <div
               role="alert"
               style={{
@@ -1376,7 +1425,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {sucesso && secao !== "tecnicos" && secao !== "mercado" && (
+          {sucesso && secao !== "tecnicos" && secao !== "mercado" && secao !== "corredor-lobito" && (
             <div
               role="status"
               style={{
@@ -1404,7 +1453,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {secao !== "tecnicos" && secao !== "mercado" && (
+          {secao !== "tecnicos" && secao !== "mercado" && secao !== "corredor-lobito" && (
             <div
               className="agro-admin-indicadores"
               style={estilos.grelhaIndicadores}
@@ -2024,6 +2073,7 @@ export default function AdminPage() {
 
           {secao === "tecnicos" && <GestaoTecnicos />}
           {secao === "mercado" && <GestaoMercado />}
+          {secao === "corredor-lobito" && <GestaoCorredorLobito />}
 
           <footer
             style={{
