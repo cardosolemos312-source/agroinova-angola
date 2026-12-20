@@ -7,7 +7,15 @@ export default function CorredorLobitoPage() {
   return (
     <main className="min-h-screen bg-slate-50 text-slate-800">
 
-      <section className="bg-gradient-to-br from-green-950 via-green-900 to-emerald-800 text-white">
+      <section
+        className="relative text-white"
+        style={{
+          backgroundImage: "linear-gradient(rgba(5,46,22,0.76), rgba(5,46,22,0.82)), url('/imagens/BACK.jpeg')",
+          backgroundSize: "120% auto",
+          backgroundPosition: "center 35%",
+          backgroundRepeat: "no-repeat"
+        }}
+      >
         <div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-green-300">
             AGROINOVA ANGOLA · INTELIGÊNCIA TERRITORIAL
