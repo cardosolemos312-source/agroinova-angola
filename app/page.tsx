@@ -427,7 +427,30 @@ export default function Home() {
 
     const combinados = [...resultadosMundiais, ...encontradosLocais];
 
-    return combinados
+    const pontuacao = (item: ResultadoPesquisa) => {
+      if (!item.href.startsWith("/pecuaria/especies/")) return 3;
+
+      const texto = [
+        item.titulo,
+        item.descricao,
+        item.categoria,
+      ].join(" ").toLowerCase();
+
+      if (!texto.includes(termo)) return 3;
+
+      const categoria = item.categoria.toLowerCase();
+
+      if (categoria.includes("esp") || categoria.includes("nome comum")) {
+        return 0;
+      }
+
+      if (categoria.includes("ra")) return 1;
+
+      return 2;
+    };
+
+    return [...combinados]
+      .sort((a, b) => pontuacao(a) - pontuacao(b))
       .filter((item, indice, lista) =>
         lista.findIndex(
           (outro) => outro.titulo.toLowerCase() === item.titulo.toLowerCase()
