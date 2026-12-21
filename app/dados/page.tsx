@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import InteracoesSociais from "@/components/social/InteracoesSociais";
 import PartilharConteudo from "@/components/social/PartilharConteudo";
+import CalculadoraAgricola from "@/components/dados/CalculadoraAgricola";
 
 import {
   ResponsiveContainer,
@@ -43,6 +44,7 @@ type Aba =
   | "Dados nacionais"
   | "Dados provinciais"
   | "Agricultura"
+  | "Calculadora Agrícola"
   | "Pecuária"
   | "Café & Apicultura"
   | "Florestas"
@@ -250,6 +252,7 @@ const categorias: Categoria[] = [
 
 const abas: { id: Aba; label: string }[] = [
   { id: "Visão geral", label: "Visão geral" },
+  { id: "Calculadora Agrícola", label: "Calculadora Agrícola" },
   { id: "Dados nacionais", label: "Dados nacionais" },
   { id: "Dados provinciais", label: "Dados provinciais" },
   { id: "Agricultura", label: "Agricultura" },
@@ -1376,17 +1379,21 @@ const dadosProvinciaisGrafico = useMemo(() => {
 
         <div className="mx-auto max-w-7xl px-5 py-3 md:px-8">
 
-          <div className="flex gap-2 overflow-x-auto">
+          <div className="flex flex-wrap gap-2">
 
             {abas.map(({ id, label }) => (
 
               <button
                 key={id}
                 onClick={() => setAba(id)}
-                className={`shrink-0 rounded-xl px-4 py-3 text-sm font-black transition ${
-                  aba === id
-                    ? "bg-[#0d4a30] text-white"
-                    : "text-slate-600 hover:bg-slate-100"
+                className={`shrink-0 rounded-xl border px-4 py-3 text-sm font-black transition ${
+                  id === "Calculadora Agrícola"
+                    ? aba === id
+                      ? "border-emerald-700 bg-emerald-700 text-white shadow-lg ring-2 ring-emerald-300 ring-offset-2"
+                      : "border-emerald-500 bg-emerald-50 text-emerald-900 shadow-md hover:bg-emerald-100"
+                    : aba === id
+                      ? "border-[#0d4a30] bg-[#0d4a30] text-white"
+                      : "border-transparent text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {label}
@@ -1404,6 +1411,7 @@ const dadosProvinciaisGrafico = useMemo(() => {
           VIS�O GERAL
       ===================================================== */}
 
+      {aba === "Calculadora Agrícola" && <CalculadoraAgricola />}
       {aba === "Visão geral" && (
 
         <>
