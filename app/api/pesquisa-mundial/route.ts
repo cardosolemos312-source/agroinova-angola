@@ -62,6 +62,234 @@ const TABELAS_CIENTIFICAS = [
   },
 ];
 
+
+async function pesquisarPecuaria(supabase: any, termo: string) {
+  const padrao = `%${termo}%`;
+
+  const [especiesDiretas, nomes, capitulos, racas, imagens, referencias, fontes] =
+    await Promise.all([
+      supabase
+        .from("pesquisa_especies_pecuarias")
+        .select("id,nome_cientifico,nome_principal,categoria,grupo_pecuario,descricao,estado")
+        .eq("estado", "publicado")
+        .or(
+          `nome_cientifico.ilike.${padrao},nome_principal.ilike.${padrao},categoria.ilike.${padrao},grupo_pecuario.ilike.${padrao},descricao.ilike.${padrao}`
+        )
+        .limit(20),
+
+      supabase
+        .from("pesquisa_especies_pecuarias_nomes")
+        .select("especie_id,nome")
+        .ilike("nome", padrao)
+        .limit(30),
+
+      supabase
+        .from("pesquisa_especies_pecuarias_conteudos")
+        .select("especie_id,titulo,categoria,conteudo,estado")
+        .eq("estado", "publicado")
+        .or(
+          `titulo.ilike.${padrao},categoria.ilike.${padrao},conteudo.ilike.${padrao}`
+        )
+        .limit(30),
+
+      supabase
+        .from("pesquisa_racas_pecuarias")
+        .select("especie_id,nome,nome_cientifico,origem,aptidao_produtiva,descricao,estado")
+        .eq("estado", "publicado")
+        .or(
+          `nome.ilike.${padrao},nome_cientifico.ilike.${padrao},origem.ilike.${padrao},aptidao_produtiva.ilike.${padrao},descricao.ilike.${padrao}`
+        )
+        .limit(30),
+
+      supabase
+        .from("pesquisa_especies_pecuarias_imagens")
+        .select("especie_id,titulo,descricao,texto_alternativo,estado")
+        .eq("estado", "publicado")
+        .or(
+          `titulo.ilike.${padrao},descricao.ilike.${padrao},texto_alternativo.ilike.${padrao}`
+        )
+        .limit(20),
+
+      supabase
+        .from("pesquisa_especies_pecuarias_referencias")
+        .select("especie_id,fonte_id,citacao")
+        .ilike("citacao", padrao)
+        .limit(30),
+
+      supabase
+        .from("pesquisa_especies_pecuarias_fontes")
+        .select("id,titulo,instituicao,autor,referencia_bibliografica")
+        .or(
+          `titulo.ilike.${padrao},instituicao.ilike.${padrao},autor.ilike.${padrao},referencia_bibliografica.ilike.${padrao}`
+        )
+        .limit(20),
+    ]);
+
+  const consultas = [
+    ["espécies", especiesDiretas.error],
+    ["nomes", nomes.error],
+    ["conteúdos", capitulos.error],
+    ["raças", racas.error],
+    ["imagens", imagens.error],
+    ["referências", referencias.error],
+    ["fontes", fontes.error],
+  ];
+
+  for (const [nome, erro] of consultas) {
+    if (erro) {
+      console.error(`Erro na pesquisa pecuária (${nome}):`, erro);
+    }
+  }
+
+  const ids = new Set<string>();
+
+  for (const registo of especiesDiretas.data || []) {
+    if (registo.id) ids.add(registo.id);
+  }
+
+  for (const conjunto of [
+    nomes.data,
+    capitulos.data,
+    racas.data,
+    imagens.data,
+    referencias.data,
+  ]) {
+    for (const registo of conjunto || []) {
+      if (registo.especie_id) ids.add(registo.especie_id);
+    }
+  }
+
+  const idsFontes = (fontes.data || [])
+    .map((fonte: any) => fonte.id)
+    .filter(Boolean);
+
+  if (idsFontes.length > 0) {
+    const { data: referenciasFontes, error } = await supabase
+      .from("pesquisa_especies_pecuarias_referencias")
+      .select("especie_id,fonte_id,citacao")
+      .in("fonte_id", idsFontes)
+      .limit(50);
+
+    if (error) {
+      console.error("Erro ao relacionar fontes pecuárias:", error);
+    }
+
+    for (const referencia of referenciasFontes || []) {
+      if (referencia.especie_id) ids.add(referencia.especie_id);
+    }
+  }
+
+  if (ids.size === 0) return [];
+
+  const { data: especies, error: erroEspecies } = await supabase
+    .from("pesquisa_especies_pecuarias")
+    .select("id,nome_cientifico,nome_principal,categoria,grupo_pecuario,descricao,estado")
+    .in("id", [...ids])
+    .eq("estado", "publicado");
+
+  if (erroEspecies) {
+    console.error("Erro ao obter espécies pecuárias:", erroEspecies);
+    return [];
+  }
+
+  const mapa = new Map<string, any>();
+
+  for (const especie of especies || []) {
+    mapa.set(especie.id, especie);
+  }
+
+  const resultados: {
+    titulo: string;
+    descricao: string;
+    href: string;
+    categoria: string;
+  }[] = [];
+
+  const adicionar = (
+    especieId: string,
+    titulo: string,
+    categoria: string,
+    detalhe = ""
+  ) => {
+    const especie = mapa.get(especieId);
+    if (!especie) return;
+
+    resultados.push({
+      titulo: titulo || especie.nome_principal || especie.nome_cientifico,
+      descricao: [
+        especie.nome_cientifico,
+        especie.grupo_pecuario,
+        detalhe,
+      ].filter(Boolean).join(" · "),
+      href: `/pecuaria/especies/${especie.id}`,
+      categoria,
+    });
+  };
+
+  for (const especie of especiesDiretas.data || []) {
+    adicionar(
+      especie.id,
+      especie.nome_principal || especie.nome_cientifico,
+      "Espécie pecuária",
+      especie.categoria || especie.descricao || ""
+    );
+  }
+
+  for (const item of nomes.data || []) {
+    adicionar(item.especie_id, item.nome, "Nome comum ou regional");
+  }
+
+  for (const item of capitulos.data || []) {
+    adicionar(item.especie_id, item.titulo, item.categoria || "Conteúdo científico");
+  }
+
+  for (const item of racas.data || []) {
+    adicionar(
+      item.especie_id,
+      item.nome,
+      "Raça ou tipo pecuário",
+      item.aptidao_produtiva || item.origem || ""
+    );
+  }
+
+  for (const item of imagens.data || []) {
+    adicionar(item.especie_id, item.titulo, "Imagem e documentação");
+  }
+
+  for (const item of referencias.data || []) {
+    adicionar(item.especie_id, item.citacao, "Referência científica");
+  }
+
+  if (idsFontes.length > 0) {
+    const { data: referenciasFontes } = await supabase
+      .from("pesquisa_especies_pecuarias_referencias")
+      .select("especie_id,fonte_id,citacao")
+      .in("fonte_id", idsFontes)
+      .limit(50);
+
+    for (const referencia of referenciasFontes || []) {
+      const fonte = (fontes.data || []).find(
+        (item: any) => item.id === referencia.fonte_id
+      );
+
+      adicionar(
+        referencia.especie_id,
+        fonte?.titulo || referencia.citacao || "Fonte científica",
+        "Fonte científica",
+        fonte?.instituicao || fonte?.autor || ""
+      );
+    }
+  }
+
+  const unicos = new Map<string, typeof resultados[number]>();
+
+  for (const item of resultados) {
+    const chave = `${item.href}|${item.titulo}|${item.categoria}`;
+    if (!unicos.has(chave)) unicos.set(chave, item);
+  }
+
+  return [...unicos.values()].slice(0, 60);
+}
 export async function GET(request: Request) {
   const termo = new URL(request.url).searchParams.get("termo")?.trim() || "";
 
@@ -231,11 +459,18 @@ export async function GET(request: Request) {
       };
     });
 
+    const resultadosPecuaria = await pesquisarPecuaria(
+      supabase,
+      termoSeguro
+    );
+
     const resultados = [
       ...resultadosCatalogo,
       ...resultadosCapitulos,
       ...resultadosTecnicosFormatados,
+      ...resultadosPecuaria,
     ];
+
 
     return NextResponse.json({
       resultados: resultados.filter(
