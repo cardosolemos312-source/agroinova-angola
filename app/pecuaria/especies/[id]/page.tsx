@@ -157,6 +157,9 @@ export async function generateMetadata({
     || imagens?.[0]?.url_imagem;
 
   return {
+    alternates: {
+      canonical: `/pecuaria/especies/${id}`,
+    },
     title: titulo,
     description: descricao,
     openGraph: {
