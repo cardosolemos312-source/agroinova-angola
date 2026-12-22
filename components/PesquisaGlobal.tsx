@@ -37,6 +37,7 @@ const INDICE: Resultado[] = [
 type Props = {
   aberto: boolean;
   aoFechar: () => void;
+  termoInicial?: string;
 };
 
 function normalizar(valor: string) {
@@ -47,7 +48,7 @@ function normalizar(valor: string) {
     .trim();
 }
 
-export default function PesquisaGlobal({ aberto, aoFechar }: Props) {
+export default function PesquisaGlobal({ aberto, aoFechar, termoInicial }: Props) {
   const [consulta, setConsulta] = useState("");
   const [resultadosBase, setResultadosBase] = useState<Resultado[]>([]);
   const [carregando, setCarregando] = useState(false);
@@ -150,6 +151,12 @@ export default function PesquisaGlobal({ aberto, aoFechar }: Props) {
       setCarregando(false);
     }
   }, [aberto]);
+  useEffect(() => {
+    if (aberto && termoInicial !== undefined) {
+      setConsulta(termoInicial);
+    }
+  }, [aberto, termoInicial]);
+
 
   useEffect(() => {
     if (!aberto) return;
@@ -167,9 +174,15 @@ export default function PesquisaGlobal({ aberto, aoFechar }: Props) {
       item.href.startsWith("/agricultura/culturas/")
   );
 
+  const pecuaria = resultadosBase.filter(
+    (item) =>
+      item.href.startsWith("/pecuaria/especies/")
+  );
+
   const conteudos = resultadosBase.filter(
     (item) =>
-      !item.href.startsWith("/agricultura/culturas/")
+      !item.href.startsWith("/agricultura/culturas/") &&
+      !item.href.startsWith("/pecuaria/especies/")
   );
 
   if (!aberto) return null;
@@ -367,6 +380,19 @@ export default function PesquisaGlobal({ aberto, aoFechar }: Props) {
                 </section>
               )}
 
+              {pecuaria.length > 0 && (
+                <section style={{ marginBottom: 20 }}>
+                  <h3 style={{
+                    color: "#14532d",
+                    fontSize: 14,
+                    margin: "0 0 10px",
+                  }}>
+                    Espécies pecuárias da base de dados ({pecuaria.length})
+                  </h3>
+                  {renderizarResultados(pecuaria)}
+                </section>
+              )}
+
               {conteudos.length > 0 && (
                 <section style={{ marginBottom: 20 }}>
                   <h3 style={{
@@ -396,6 +422,7 @@ export default function PesquisaGlobal({ aberto, aoFechar }: Props) {
               {!carregando &&
                 !erro &&
                 culturas.length === 0 &&
+                pecuaria.length === 0 &&
                 conteudos.length === 0 &&
                 resultadosAreas.length === 0 && (
                   <div style={{

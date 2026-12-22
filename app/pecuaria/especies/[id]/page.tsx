@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { obterSupabaseAdmin } from "@/lib/supabase/admin";
 import PartilharConteudo from "@/components/social/PartilharConteudo";
+import InteracoesSociais from "@/components/social/InteracoesSociais";
 import ConteudoRecolhivel from "@/components/ui/ConteudoRecolhivel";
 
 type Props = {
@@ -434,38 +435,62 @@ export default async function EspeciePecuariaPage({ params }: Props) {
       </header>
 
       <div className="mx-auto max-w-7xl space-y-10 px-5 py-10 sm:px-8">
+        <ConteudoRecolhivel>
         {imagemPrincipal && (
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <img
-              src={imagemPrincipal.url_imagem}
-              alt={
-                imagemPrincipal.texto_alternativo ||
-                imagemPrincipal.titulo ||
-                nomePrincipal
-              }
-              className="max-h-[560px] w-full object-cover"
-            />
-            {(imagemPrincipal.titulo ||
-              imagemPrincipal.autor_imagem ||
-              imagemPrincipal.instituicao) && (
-              <div className="p-4">
-                {imagemPrincipal.titulo && (
-                  <p className="font-semibold text-slate-800">
-                    {imagemPrincipal.titulo}
+            <div className="grid gap-0 md:grid-cols-2">
+              <div className="relative min-h-72 bg-slate-100 md:min-h-[420px]">
+                <img
+                  src={imagemPrincipal.url_imagem}
+                  alt={
+                    imagemPrincipal.texto_alternativo ||
+                    imagemPrincipal.titulo ||
+                    nomePrincipal
+                  }
+                  loading="eager"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              </div>
+
+              <div className="flex flex-col justify-center p-6 md:p-9">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-green-700">
+                  Imagem principal
+                </p>
+
+                <h2 className="mt-3 text-2xl font-bold text-slate-900">
+                  {imagemPrincipal.titulo}
+                </h2>
+
+                {imagemPrincipal.descricao && (
+                  <p className="mt-3 whitespace-pre-line leading-7 text-slate-600">
+                    {imagemPrincipal.descricao}
                   </p>
                 )}
-                <p className="mt-1 text-xs text-slate-500">
-                  {[
-                    imagemPrincipal.autor_imagem,
-                    imagemPrincipal.instituicao,
-                    imagemPrincipal.ano_publicacao,
-                    imagemPrincipal.licenca,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
+
+                <div className="mt-5 space-y-1 text-sm text-slate-500">
+                  {imagemPrincipal.autor_imagem && (
+                    <p>Autor: {imagemPrincipal.autor_imagem}</p>
+                  )}
+
+                  {imagemPrincipal.instituicao && (
+                    <p>Instituição: {imagemPrincipal.instituicao}</p>
+                  )}
+
+                  {imagemPrincipal.ano_publicacao && (
+                    <p>Ano: {imagemPrincipal.ano_publicacao}</p>
+                  )}
+
+                  {imagemPrincipal.licenca && (
+                    <p>Licença: {imagemPrincipal.licenca}</p>
+                  )}
+
+                  {imagemPrincipal.categoria && (
+                    <p>Categoria: {imagemPrincipal.categoria}</p>
+                  )}
+                </div>
               </div>
-            )}
+            </div>
           </section>
         )}
 
@@ -479,7 +504,7 @@ export default async function EspeciePecuariaPage({ params }: Props) {
             </h2>
           </div>
 
-          <ConteudoRecolhivel>
+
             <div className="space-y-5">
               {grupos.map((grupo) => (
                 <GrupoCampos
@@ -489,7 +514,7 @@ export default async function EspeciePecuariaPage({ params }: Props) {
                 />
               ))}
             </div>
-          </ConteudoRecolhivel>
+
         </section>
 
         {nomesRegistados.length > 0 && (
@@ -748,7 +773,12 @@ export default async function EspeciePecuariaPage({ params }: Props) {
           </section>
         )}
 
-        <footer className="border-t border-slate-200 py-6 text-center">
+                </ConteudoRecolhivel>
+
+        <div className="mx-auto max-w-6xl px-5 pb-10 md:px-8">
+  <InteracoesSociais conteudoTipo="pecuaria" conteudoId={especie.id} />
+</div>
+<footer className="border-t border-slate-200 py-6 text-center">
           <p className="text-sm font-semibold text-green-900">
             AGROINOVA ANGOLA
           </p>
