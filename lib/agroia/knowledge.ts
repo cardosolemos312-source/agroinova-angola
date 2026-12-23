@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 
 import { obterSupabaseAdmin } from "@/lib/supabase/admin";
 
@@ -6,8 +6,26 @@ export type CulturaAgroIA = {
   id: string;
   nome_cientifico: string;
   nome_comum: string;
+  genero?: string | null;
+  especie?: string | null;
 };
 
+export type FonteBibliograficaAgroIA = {
+  id: string;
+  titulo: string;
+  instituicao: string | null;
+  autor: string | null;
+  ano: number | null;
+  tipo: string | null;
+  url: string | null;
+  referencia_bibliografica: string | null;
+};
+export type ReferenciaCulturaAgroIA = {
+  cultura_id: string;
+  citacao: string;
+  fonte_id: string;
+  fonte: FonteBibliograficaAgroIA | null;
+};
 export type EvidenciaAgroIA = {
   cultura_id: string;
   nome_cientifico: string;
@@ -16,6 +34,7 @@ export type EvidenciaAgroIA = {
   conteudo: string;
   fonte_id: string | null;
   ano_publicacao: number | null;
+  fonte?: FonteBibliograficaAgroIA | null;
   origem?: string;
 };
 
@@ -28,6 +47,56 @@ function normalizarTexto(valor: string): string {
     .replace(/\s+/g, " ");
 }
 
+
+export async function listarReferenciasCulturaAgroIA(
+  culturaId: string,
+): Promise<ReferenciaCulturaAgroIA[]> {
+  if (!culturaId) return [];
+
+  const supabase = obterSupabaseAdmin();
+
+  const { data: referencias, error: erroReferencias } = await supabase
+    .from("pesquisa_culturas_referencias")
+    .select("cultura_id,citacao,fonte_id")
+    .eq("cultura_id", culturaId);
+
+  if (erroReferencias) throw erroReferencias;
+  if (!referencias?.length) return [];
+
+  const idsFontes = Array.from(
+    new Set(
+      referencias
+        .map((item) => item.fonte_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+    )
+  );
+
+  if (!idsFontes.length) return [];
+
+  const { data: fontes, error: erroFontes } = await supabase
+    .from("pesquisa_culturas_fontes")
+    .select("id,titulo,instituicao,autor,ano,tipo,url,referencia_bibliografica")
+    .in("id", idsFontes);
+
+  if (erroFontes) throw erroFontes;
+
+  const fontesPorId = new Map<string, FonteBibliograficaAgroIA>();
+
+  for (const fonte of fontes ?? []) {
+    fontesPorId.set(fonte.id, fonte);
+  }
+
+  return referencias.flatMap((item) => {
+    if (!item.fonte_id) return [];
+
+    return [{
+      cultura_id: item.cultura_id,
+      citacao: item.citacao,
+      fonte_id: item.fonte_id,
+      fonte: fontesPorId.get(item.fonte_id) ?? null,
+    }];
+  });
+}
 export async function resolverCulturaAgroIA(
   nome: string,
 ): Promise<CulturaAgroIA | null> {
@@ -139,34 +208,48 @@ export async function resolverCulturaNaDescricaoAgroIA(
 }
 export async function listarConhecimentoCulturaAgroIA(
   culturaId: string,
-  limite = 200,
+  limite?: number,
 ): Promise<EvidenciaAgroIA[]> {
   if (!culturaId) return [];
 
   const supabase = obterSupabaseAdmin();
   const resultados: EvidenciaAgroIA[] = [];
-  const quantidade = Math.max(1, Math.min(limite, 500));
+  const tamanhoPagina = 100;
 
-  for (let inicio = 0; inicio < quantidade; inicio += 100) {
-    const fim = Math.min(inicio + 99, quantidade - 1);
+  const quantidade = limite === undefined
+    ? null
+    : Math.max(1, Math.min(limite, 500));
+
+  for (
+    let inicio = 0;
+    quantidade === null || inicio < quantidade;
+    inicio += tamanhoPagina
+  ) {
+    const fim = quantidade === null
+      ? inicio + tamanhoPagina - 1
+      : Math.min(inicio + tamanhoPagina - 1, quantidade - 1);
 
     const { data, error } = await supabase
       .from("pesquisa_culturas_conteudos")
-      .select("cultura_id,categoria,titulo,conteudo,fonte_id,ano_publicacao")
+      .select("cultura_id,categoria,titulo,conteudo,fonte_id,ano_publicacao,fonte:pesquisa_culturas_fontes!pesquisa_culturas_conteudos_fonte_id_fkey(id,titulo,instituicao,autor,ano,tipo,url,referencia_bibliografica)")
       .eq("estado", "publicado")
       .eq("cultura_id", culturaId)
+      .order("titulo", { ascending: true })
       .range(inicio, fim);
 
     if (error) throw error;
 
+    const pagina = data ?? [];
+
     resultados.push(
-      ...(data ?? []).map((item) => ({
+      ...pagina.map((item) => ({
         ...item,
+        fonte: item.fonte?.[0] ?? null,
         nome_cientifico: "",
       }))
     );
 
-    if (!data || data.length < fim - inicio + 1) break;
+    if (pagina.length < fim - inicio + 1) break;
   }
 
   return resultados;
@@ -188,7 +271,7 @@ export async function pesquisarConhecimentoAgroIA(
     supabase
       .from("pesquisa_culturas_conteudos")
       .select(
-        "cultura_id,categoria,titulo,conteudo,fonte_id,ano_publicacao",
+        "cultura_id,categoria,titulo,conteudo,fonte_id,ano_publicacao,fonte:pesquisa_culturas_fontes!pesquisa_culturas_conteudos_fonte_id_fkey(id,titulo,instituicao,autor,ano,tipo,url,referencia_bibliografica)",
       )
       .eq("estado", "publicado")
       .eq("cultura_id", culturaId)
@@ -198,7 +281,7 @@ export async function pesquisarConhecimentoAgroIA(
     supabase
       .from("pesquisa_culturas_conteudos")
       .select(
-        "cultura_id,categoria,titulo,conteudo,fonte_id,ano_publicacao",
+        "cultura_id,categoria,titulo,conteudo,fonte_id,ano_publicacao,fonte:pesquisa_culturas_fontes!pesquisa_culturas_conteudos_fonte_id_fkey(id,titulo,instituicao,autor,ano,tipo,url,referencia_bibliografica)",
       )
       .eq("estado", "publicado")
       .eq("cultura_id", culturaId)
@@ -228,6 +311,7 @@ export async function pesquisarConhecimentoAgroIA(
         conteudo: item.conteudo,
         fonte_id: item.fonte_id,
         ano_publicacao: item.ano_publicacao,
+        fonte: item.fonte?.[0] ?? null,
       });
     }
   }
@@ -326,28 +410,28 @@ export async function pesquisarConhecimentoTransversalAgroIA(
 
   const evidencias: EvidenciaAgroIA[] = [];
   
-  // Catálogo institucional dos módulos públicos da AGROINOVA ANGOLA.
+  // CatÃ¡logo institucional dos mÃ³dulos pÃºblicos da AGROINOVA ANGOLA.
   const perguntaModulos = normalizarTexto(pergunta);
 
   const modulosAgroINOVA = [
-    "Agricultura — /agricultura",
-    "AgroAcademia — /agroacademia",
-    "AGROIA — /agroia",
-    "Biblioteca — /biblioteca",
-    "Clima — /clima",
-    "Dados — /dados",
-    "Directório — /directorio",
-    "Florestas — /florestas",
-    "Floricultura — /floricultura",
-    "Investigação — /investigacao",
-    "Mapa — /mapa",
-    "Mercado — /mercado",
-    "Notícias — /noticias",
-    "Pecuária — /pecuaria",
-    "Pesca — /pesca",
-    "Províncias — /provincias",
-    "Solos — /solos",
-    "Tecnologias — /tecnologias",
+    "Agricultura â€” /agricultura",
+    "AgroAcademia â€” /agroacademia",
+    "AGROIA â€” /agroia",
+    "Biblioteca â€” /biblioteca",
+    "Clima â€” /clima",
+    "Dados â€” /dados",
+    "DirectÃ³rio â€” /directorio",
+    "Florestas â€” /florestas",
+    "Floricultura â€” /floricultura",
+    "InvestigaÃ§Ã£o â€” /investigacao",
+    "Mapa â€” /mapa",
+    "Mercado â€” /mercado",
+    "NotÃ­cias â€” /noticias",
+    "PecuÃ¡ria â€” /pecuaria",
+    "Pesca â€” /pesca",
+    "ProvÃ­ncias â€” /provincias",
+    "Solos â€” /solos",
+    "Tecnologias â€” /tecnologias",
   ];
 
   const nomesModulos = [
@@ -366,20 +450,20 @@ export async function pesquisarConhecimentoTransversalAgroIA(
       cultura_id: "",
       nome_cientifico: "",
       categoria: "Estrutura institucional",
-      titulo: "Módulos públicos da AGROINOVA ANGOLA",
+      titulo: "MÃ³dulos pÃºblicos da AGROINOVA ANGOLA",
       conteudo: [
-        "A AGROINOVA ANGOLA possui os seguintes módulos públicos:",
+        "A AGROINOVA ANGOLA possui os seguintes mÃ³dulos pÃºblicos:",
         ...modulosAgroINOVA,
-        "Os nomes correspondem às áreas identificadas na aplicação. As funcionalidades detalhadas devem ser confirmadas no conteúdo de cada módulo.",
+        "Os nomes correspondem Ã s Ã¡reas identificadas na aplicaÃ§Ã£o. As funcionalidades detalhadas devem ser confirmadas no conteÃºdo de cada mÃ³dulo.",
       ].join("\n"),
       fonte_id: null,
       ano_publicacao: 2026,
-      origem: "Estrutura do código da plataforma AGROINOVA ANGOLA",
+      origem: "Estrutura do cÃ³digo da plataforma AGROINOVA ANGOLA",
     });
   }
 
 
-  // Notícias: apenas publicações aprovadas.
+  // NotÃ­cias: apenas publicaÃ§Ãµes aprovadas.
   const filtroNoticias = termos
     .map((termo) =>
       `titulo.ilike.%${termo}%,resumo.ilike.%${termo}%,conteudo.ilike.%${termo}%`
@@ -400,7 +484,7 @@ export async function pesquisarConhecimentoTransversalAgroIA(
     evidencias.push({
       cultura_id: "",
       nome_cientifico: "",
-      categoria: noticia.categoria ?? "Notícias",
+      categoria: noticia.categoria ?? "NotÃ­cias",
       titulo: noticia.titulo,
       conteudo: [
         noticia.resumo,
@@ -408,17 +492,17 @@ export async function pesquisarConhecimentoTransversalAgroIA(
         noticia.fonte ? `Fonte: ${noticia.fonte}` : "",
         noticia.autor ? `Autor: ${noticia.autor}` : "",
         noticia.publicada_em ? `Publicada em: ${noticia.publicada_em}` : "",
-        noticia.fonte_url ? `Endereço da fonte: ${noticia.fonte_url}` : "",
+        noticia.fonte_url ? `EndereÃ§o da fonte: ${noticia.fonte_url}` : "",
       ].filter(Boolean).join("\n\n").slice(0, 5000),
       fonte_id: null,
       ano_publicacao: noticia.publicada_em
         ? new Date(noticia.publicada_em).getFullYear()
         : null,
-      origem: "Notícias publicadas da AGROINOVA",
+      origem: "NotÃ­cias publicadas da AGROINOVA",
     });
   }
 
-  // Indicadores e observações: somente registos publicados.
+  // Indicadores e observaÃ§Ãµes: somente registos publicados.
   const [resultadoIndicadores, resultadoObservacoes] = await Promise.all([
     supabase
       .from("agro_indicadores")
@@ -443,7 +527,7 @@ export async function pesquisarConhecimentoTransversalAgroIA(
   for (const indicador of indicadores) {
     nomesIndicadores.set(
       String(indicador.id),
-      String(indicador.nome ?? indicador.titulo ?? "Indicador agropecuário")
+      String(indicador.nome ?? indicador.titulo ?? "Indicador agropecuÃ¡rio")
     );
   }
 
@@ -453,7 +537,7 @@ export async function pesquisarConhecimentoTransversalAgroIA(
       dados: item as Record<string, unknown>,
     })),
     ...(resultadoObservacoes.data ?? []).map((item) => ({
-      tipo: "Observação estatística publicada",
+      tipo: "ObservaÃ§Ã£o estatÃ­stica publicada",
       dados: item as Record<string, unknown>,
     })),
   ];
@@ -479,11 +563,11 @@ export async function pesquisarConhecimentoTransversalAgroIA(
       conteudo,
       fonte_id: null,
       ano_publicacao: null,
-      origem: "Base de dados agropecuários da AGROINOVA",
+      origem: "Base de dados agropecuÃ¡rios da AGROINOVA",
     });
   }
 
-  // Créditos institucionais existentes no rodapé da plataforma.
+  // CrÃ©ditos institucionais existentes no rodapÃ© da plataforma.
   const perguntaNormalizada = normalizarTexto(pergunta);
   if (
     /quem (desenvolveu|programou|criou|fez)|desenvolvedor|programador|autor da plataforma|criador da plataforma/.test(perguntaNormalizada)
@@ -492,11 +576,11 @@ export async function pesquisarConhecimentoTransversalAgroIA(
       cultura_id: "",
       nome_cientifico: "",
       categoria: "Identidade institucional",
-      titulo: "Créditos institucionais da AGROINOVA ANGOLA",
-      conteudo: "O rodapé institucional da plataforma identifica Cardoso Lemos como CEO e Desenvolvedor. Também identifica Daniel Chicuamanga como Desenvolvedor / Cyber Segurança. Estes são os créditos apresentados no rodapé; não permitem afirmar que uma única pessoa executou todo o desenvolvimento.",
+      titulo: "CrÃ©ditos institucionais da AGROINOVA ANGOLA",
+      conteudo: "O rodapÃ© institucional da plataforma identifica Cardoso Lemos como CEO e Desenvolvedor. TambÃ©m identifica Daniel Chicuamanga como Desenvolvedor / Cyber SeguranÃ§a. Estes sÃ£o os crÃ©ditos apresentados no rodapÃ©; nÃ£o permitem afirmar que uma Ãºnica pessoa executou todo o desenvolvimento.",
       fonte_id: null,
       ano_publicacao: null,
-      origem: "Rodapé institucional da plataforma",
+      origem: "RodapÃ© institucional da plataforma",
     });
   }
 
@@ -506,4 +590,451 @@ export async function pesquisarConhecimentoTransversalAgroIA(
       pontuarRegisto(a.titulo + " " + a.conteudo, termos)
     )
     .slice(0, 18);
+}
+
+// ============================================================
+// RESOLUÃ‡ÃƒO GLOBAL DE MÃšLTIPLAS CULTURAS E REFERÃŠNCIAS
+// ============================================================
+
+export async function resolverCulturasAgroIA(
+  nome: string
+): Promise<CulturaAgroIA[]> {
+  const supabase = obterSupabaseAdmin();
+  const consulta = normalizarTexto(nome);
+
+  if (!consulta || consulta.length < 2) return [];
+
+  const { data: nomes, error: erroNomes } = await supabase
+    .from("pesquisa_culturas_nomes")
+    .select("cultura_id,nome,principal,regiao,idioma,nome_normalizado")
+    .eq("nome_normalizado", consulta)
+    .eq("idioma", "pt")
+    .order("principal", { ascending: false });
+
+  if (erroNomes || !nomes?.length) {
+    return resolverCulturasNaDescricaoAgroIA(nome);
+  }
+
+  const ids = [...new Set(nomes.map((item) => item.cultura_id))];
+
+  const { data: culturas, error: erroCulturas } = await supabase
+    .from("pesquisa_culturas")
+    .select("id,nome_cientifico")
+    .eq("estado", "publicado")
+    .in("id", ids);
+
+  if (erroCulturas || !culturas?.length) return [];
+
+  const resultado: CulturaAgroIA[] = [];
+
+  for (const cultura of culturas) {
+    const correspondencias = nomes
+      .filter((item) => item.cultura_id === cultura.id)
+      .sort((a, b) => {
+        const principal = Number(Boolean(b.principal)) - Number(Boolean(a.principal));
+        if (principal !== 0) return principal;
+
+        const angola = Number(
+          String(b.regiao ?? "").toLocaleLowerCase("pt").includes("angola")
+        ) - Number(
+          String(a.regiao ?? "").toLocaleLowerCase("pt").includes("angola")
+        );
+
+        return angola;
+      });
+
+    resultado.push({
+      id: cultura.id,
+      nome_cientifico: cultura.nome_cientifico,
+      nome_comum: correspondencias[0]?.nome ?? cultura.nome_cientifico,
+    });
+  }
+
+  return resultado;
+}
+
+export async function resolverCulturasNaDescricaoAgroIA(
+  descricao: string
+): Promise<CulturaAgroIA[]> {
+  const supabase = obterSupabaseAdmin();
+
+  const normalizarTaxonomico = (valor: string): string =>
+    normalizarTexto(valor)
+      .replace(/\u00d7/g, " ")
+      .replace(/(^|\s)x(?=\s)/g, " ")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const texto = normalizarTaxonomico(descricao);
+
+  if (!texto || texto.length < 3) return [];
+
+  const corresponde = (nomeOriginal: string): boolean => {
+    const nome = normalizarTaxonomico(nomeOriginal);
+
+    if (nome.length < 3) return false;
+
+    const nomeSeguro = nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const expressao = new RegExp(
+      "(^|[^\\p{L}\\p{N}])" +
+        nomeSeguro +
+        "($|[^\\p{L}\\p{N}])",
+      "u"
+    );
+
+    return expressao.test(texto);
+  };
+
+  // ----------------------------------------------------------
+  // A. Procurar nomes comuns registados
+  // ----------------------------------------------------------
+
+  const todosNomes: Array<{
+    cultura_id: string;
+    nome: string;
+    principal: boolean | null;
+    regiao: string | null;
+    idioma: string | null;
+    nome_normalizado: string | null;
+  }> = [];
+
+  for (let inicio = 0; inicio < 100000; inicio += 1000) {
+    const { data, error } = await supabase
+      .from("pesquisa_culturas_nomes")
+      .select("cultura_id,nome,principal,regiao,idioma,nome_normalizado")
+      .eq("idioma", "pt")
+      .range(inicio, inicio + 999);
+
+    if (error) {
+      throw new Error(
+        "Erro ao consultar nomes das culturas: " + error.message
+      );
+    }
+
+    if (!data?.length) break;
+
+    todosNomes.push(...data);
+
+    if (data.length < 1000) break;
+  }
+
+  const correspondenciasNomes = todosNomes
+    .filter((item) => corresponde(item.nome_normalizado || item.nome))
+    .sort((a, b) => {
+      const tamanho =
+        normalizarTaxonomico(b.nome).length -
+        normalizarTaxonomico(a.nome).length;
+
+      if (tamanho !== 0) return tamanho;
+
+      return (
+        Number(Boolean(b.principal)) -
+        Number(Boolean(a.principal))
+      );
+    });
+
+  // ----------------------------------------------------------
+  // B. Consultar directamente o catalogo cientifico
+  // ----------------------------------------------------------
+
+  const todasCulturas: Array<{
+    id: string;
+    nome_cientifico: string;
+    genero: string | null;
+    especie: string | null;
+  }> = [];
+
+  for (let inicio = 0; inicio < 100000; inicio += 1000) {
+    const { data, error } = await supabase
+      .from("pesquisa_culturas")
+      .select("id,nome_cientifico,genero,especie")
+      .eq("estado", "publicado")
+      .range(inicio, inicio + 999);
+
+    if (error) {
+      throw new Error(
+        "Erro ao consultar catálogo científico: " + error.message
+      );
+    }
+
+    if (!data?.length) break;
+
+    todasCulturas.push(...data);
+
+    if (data.length < 1000) break;
+  }
+
+  // ----------------------------------------------------------
+  // C. Combinar correspondencias comuns e cientificas
+  // ----------------------------------------------------------
+
+  const nomesPorCultura = new Map<
+    string,
+    {
+      nome: string;
+      tamanho: number;
+      principal: boolean;
+    }
+  >();
+
+  for (const item of correspondenciasNomes) {
+    const nome = item.nome;
+    const tamanho = normalizarTaxonomico(
+      item.nome_normalizado || nome
+    ).length;
+
+    const atual = nomesPorCultura.get(item.cultura_id);
+
+    if (
+      !atual ||
+      tamanho > atual.tamanho ||
+      (tamanho === atual.tamanho &&
+        Boolean(item.principal) &&
+        !atual.principal)
+    ) {
+      nomesPorCultura.set(item.cultura_id, {
+        nome,
+        tamanho,
+        principal: Boolean(item.principal),
+      });
+    }
+  }
+
+  const correspondenciasCientificas = new Set<string>();
+
+  for (const cultura of todasCulturas) {
+    const nomeCientifico = cultura.nome_cientifico || "";
+
+    const nomeGeneroEspecie = [
+      cultura.genero,
+      cultura.especie,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    if (
+      (nomeCientifico && corresponde(nomeCientifico)) ||
+      (nomeGeneroEspecie && corresponde(nomeGeneroEspecie))
+    ) {
+      correspondenciasCientificas.add(cultura.id);
+    }
+  }
+
+  // ----------------------------------------------------------
+  // D. Construir resultado sem duplicar culturas
+  // ----------------------------------------------------------
+
+  const idsCorrespondentes = new Set<string>([
+    ...nomesPorCultura.keys(),
+    ...correspondenciasCientificas,
+  ]);
+
+  if (idsCorrespondentes.size === 0) return [];
+
+  const resultados = todasCulturas
+    .filter((cultura) => idsCorrespondentes.has(cultura.id))
+    .map((cultura) => ({
+      id: cultura.id,
+      nome_cientifico: cultura.nome_cientifico,
+      nome_comum:
+        nomesPorCultura.get(cultura.id)?.nome ??
+        cultura.nome_cientifico,
+      genero: cultura.genero ?? null,
+      especie: cultura.especie ?? null,
+    }))
+    .sort((a, b) => {
+      const nomeA = nomesPorCultura.get(a.id);
+      const nomeB = nomesPorCultura.get(b.id);
+
+      if (nomeA && !nomeB) return -1;
+      if (!nomeA && nomeB) return 1;
+
+      return (
+        (nomeB?.tamanho ?? 0) -
+        (nomeA?.tamanho ?? 0)
+      );
+    });
+
+  return resultados;
+}
+
+export async function expandirCulturasPorGeneroAgroIA(
+  culturasIniciais: CulturaAgroIA[],
+  descricao: string = ""
+): Promise<CulturaAgroIA[]> {
+  const supabase = obterSupabaseAdmin();
+
+  const idsIniciais = [
+    ...new Set(culturasIniciais.map((item) => item.id).filter(Boolean)),
+  ];
+
+  const catalogo: Array<{
+    id: string;
+    nome_cientifico: string;
+    genero: string | null;
+    especie: string | null;
+  }> = [];
+
+  for (let inicio = 0; ; inicio += 1000) {
+    const { data, error } = await supabase
+      .from("pesquisa_culturas")
+      .select("id,nome_cientifico,genero,especie")
+      .eq("estado", "publicado")
+      .order("nome_cientifico")
+      .range(inicio, inicio + 999);
+
+    if (error) throw error;
+
+    catalogo.push(...(data ?? []));
+
+    if (!data || data.length < 1000) break;
+  }
+
+  const texto = normalizarTexto(descricao);
+
+  const generosMencionados = new Set<string>();
+
+  for (const cultura of catalogo) {
+    const genero = cultura.genero?.trim();
+
+    if (!genero) continue;
+
+    const generoNormalizado = normalizarTexto(genero);
+    const generoSeguro = generoNormalizado.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const expressao = new RegExp(
+      "(^|[^\\p{L}\\p{N}])" +
+        generoSeguro +
+        "($|[^\\p{L}\\p{N}])",
+      "u"
+    );
+
+    if (texto && expressao.test(texto)) {
+      generosMencionados.add(genero);
+    }
+  }
+
+  const sementes: typeof catalogo = [];
+
+  if (idsIniciais.length > 0) {
+    const { data, error } = await supabase
+      .from("pesquisa_culturas")
+      .select("id,nome_cientifico,genero,especie")
+      .eq("estado", "publicado")
+      .in("id", idsIniciais);
+
+    if (error) throw error;
+
+    sementes.push(...(data ?? []));
+  }
+
+  const generos = new Set<string>([
+    ...generosMencionados,
+    ...sementes
+      .map((item) => item.genero?.trim())
+      .filter((genero): genero is string => Boolean(genero)),
+  ]);
+
+  const mapaCulturas = new Map<
+    string,
+    (typeof catalogo)[number]
+  >();
+
+  for (const item of sementes) {
+    mapaCulturas.set(item.id, item);
+  }
+
+  for (const item of catalogo) {
+    if (item.genero && generos.has(item.genero.trim())) {
+      mapaCulturas.set(item.id, item);
+    }
+  }
+
+  const todasCulturas = [...mapaCulturas.values()];
+
+  if (!todasCulturas.length) return [];
+
+  const ids = todasCulturas.map((item) => item.id);
+
+  const { data: nomes, error: erroNomes } = await supabase
+    .from("pesquisa_culturas_nomes")
+    .select("cultura_id,nome,principal,regiao")
+    .eq("idioma", "pt")
+    .in("cultura_id", ids);
+
+  if (erroNomes) throw erroNomes;
+
+  const resultado: CulturaAgroIA[] = todasCulturas.map((cultura) => {
+    const correspondencias = (nomes ?? [])
+      .filter((item) => item.cultura_id === cultura.id)
+      .sort((a, b) => {
+        const principal =
+          Number(Boolean(b.principal)) - Number(Boolean(a.principal));
+
+        if (principal !== 0) return principal;
+
+        return Number(
+          String(b.regiao ?? "").toLocaleLowerCase("pt").includes("angola")
+        ) - Number(
+          String(a.regiao ?? "").toLocaleLowerCase("pt").includes("angola")
+        );
+      });
+
+    return {
+      id: cultura.id,
+      nome_cientifico: cultura.nome_cientifico,
+      nome_comum: correspondencias[0]?.nome ?? cultura.nome_cientifico,
+      genero: cultura.genero ?? null,
+      especie: cultura.especie ?? null,
+    };
+  });
+
+  return resultado.sort((a, b) => {
+    const comparacaoGenero = (a.genero ?? "").localeCompare(b.genero ?? "");
+
+    if (comparacaoGenero !== 0) return comparacaoGenero;
+
+    return a.nome_cientifico.localeCompare(b.nome_cientifico);
+  });
+}
+export async function listarReferenciasCulturasAgroIA(
+  culturaIds: string[]
+): Promise<ReferenciaCulturaAgroIA[]> {
+  const supabase = obterSupabaseAdmin();
+  const idsCulturas = [...new Set(culturaIds.filter(Boolean))];
+
+  if (!idsCulturas.length) return [];
+
+  const { data: referencias, error: erroReferencias } = await supabase
+    .from("pesquisa_culturas_referencias")
+    .select("cultura_id,citacao,fonte_id")
+    .in("cultura_id", idsCulturas);
+
+  if (erroReferencias || !referencias?.length) return [];
+
+  const idsFontes = [
+    ...new Set(referencias.map((item) => item.fonte_id).filter(Boolean)),
+  ];
+
+  if (!idsFontes.length) return [];
+
+  const { data: fontes, error: erroFontes } = await supabase
+    .from("pesquisa_culturas_fontes")
+    .select("id,titulo,instituicao,autor,ano,tipo,url,referencia_bibliografica")
+    .in("id", idsFontes);
+
+  if (erroFontes) return [];
+
+  const mapaFontes = new Map(
+    (fontes ?? []).map((fonte) => [fonte.id, fonte])
+  );
+
+  return referencias.map((referencia) => ({
+    cultura_id: referencia.cultura_id,
+    citacao: referencia.citacao,
+    fonte_id: referencia.fonte_id,
+    fonte: mapaFontes.get(referencia.fonte_id) ?? null,
+  }));
 }
