@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Estatisticas = {
   utilizadores: number;
@@ -12,6 +12,7 @@ type Estatisticas = {
   fazendas: number | null;
   vendedores: number;
   produtos: number;
+  visitantes: number;
   atualizadoEm: string;
 };
 
@@ -21,6 +22,7 @@ const indicadores = [
   { chave: "utilizadoresUnicos", titulo: "Utilizadores únicos", cor: "#15803d" },
   { chave: "online", titulo: "Online agora", cor: "#16a34a" },
   { chave: "novosRegistos", titulo: "Novos registos · 30 dias", cor: "#0d9488" },
+  { chave: "visitantes", titulo: "Visitantes", cor: "#0F766E" },
   { chave: "empresas", titulo: "Empresas registadas", cor: "#ca8a04" },
   { chave: "fazendas", titulo: "Fazendas registadas", cor: "#65a30d" },
   { chave: "vendedores", titulo: "Vendedores registados", cor: "#047857" },
@@ -40,8 +42,8 @@ function Circulo({
 
   useEffect(() => {
     if (valor === null) return;
-    const alvo = valor;
 
+    const alvo = valor;
     let inicio: number | null = null;
     const duracao = 1200;
 
@@ -95,6 +97,7 @@ function Circulo({
 
 export default function EstatisticasPublicas() {
   const [dados, setDados] = useState<Estatisticas | null>(null);
+  const visitaRegistada = useRef(false);
 
   useEffect(() => {
     let activo = true;
@@ -105,7 +108,9 @@ export default function EstatisticasPublicas() {
           cache: "no-store",
         });
 
-        if (!resposta.ok) throw new Error("Falha ao obter estatísticas.");
+        if (!resposta.ok) {
+          throw new Error("Falha ao obter estatísticas.");
+        }
 
         const resultado: Estatisticas = await resposta.json();
 
@@ -115,7 +120,25 @@ export default function EstatisticasPublicas() {
       }
     }
 
-    carregar();
+    async function iniciar() {
+      try {
+        await fetch("/api/estatisticas/visita", {
+          method: "POST",
+          cache: "no-store",
+        });
+      } catch (erro) {
+        console.error("Registo de visitante AGROINOVA:", erro);
+      }
+
+      await carregar();
+    }
+
+    if (!visitaRegistada.current) {
+      visitaRegistada.current = true;
+      void iniciar();
+    } else {
+      void carregar();
+    }
 
     const intervalo = window.setInterval(carregar, 60_000);
 
