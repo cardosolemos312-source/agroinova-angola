@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { obterSupabaseAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ export async function GET() {
       online,
       vendedores,
       produtos,
+      visitantes,
     ] = await Promise.all([
       supabase
         .from("agroia_login_events")
@@ -38,12 +39,17 @@ export async function GET() {
         .select("id", { count: "exact", head: true })
         .eq("estado", "aprovado")
         .gt("quantidade", 0),
+
+      supabase
+        .from("agroia_public_visitors")
+        .select("visitor_id", { count: "exact", head: true }),
     ]);
 
     if (logins.error) throw logins.error;
     if (online.error) throw online.error;
     if (vendedores.error) throw vendedores.error;
     if (produtos.error) throw produtos.error;
+    if (visitantes.error) throw visitantes.error;
 
     let totalUtilizadores = 0;
     let novosRegistos = 0;
@@ -107,6 +113,7 @@ export async function GET() {
         fazendas: null,
         vendedores: vendedores.count ?? 0,
         produtos: produtos.count ?? 0,
+        visitantes: visitantes.count ?? 0,
       },
       {
         headers: {
