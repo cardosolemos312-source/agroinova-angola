@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import EstatisticasPublicas from "@/components/EstatisticasPublicas";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Area = {
@@ -822,6 +823,8 @@ export default function Home() {
         </div>
       </section>
 
+      <EstatisticasPublicas />
+
       {/* RESULTADOS */}
       {pesquisaAberta && (
         <section
@@ -1270,3 +1273,4 @@ export default function Home() {
     </main>
   );
 }
+
