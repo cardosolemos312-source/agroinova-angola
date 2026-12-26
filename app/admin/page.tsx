@@ -46,6 +46,15 @@ type FormularioNoticia = {
   destaque: boolean;
 };
 
+type EstatisticasAdmin = {
+  sucesso: boolean;
+  atualizadoEm: string;
+  utilizadores: number;
+  logins: number;
+  utilizadoresUnicos: number;
+  online: number;
+  novosRegistos: number;
+};
 type RespostaAPI = {
   sucesso?: boolean;
   erro?: string;
@@ -539,6 +548,11 @@ export default function AdminPage() {
   const [filtroEstado, setFiltroEstado] = useState("todas");
   const [filtroCategoria, setFiltroCategoria] = useState("todas");
   const [secao, setSecao] = useState<SecaoAdmin>("visao-geral");
+  const [estatisticasAdmin, setEstatisticasAdmin] =
+    useState<EstatisticasAdmin | null>(null);
+  const [carregandoEstatisticasAdmin, setCarregandoEstatisticasAdmin] =
+    useState(true);
+  const [erroEstatisticasAdmin, setErroEstatisticasAdmin] = useState("");
 
   const [modalAberto, setModalAberto] = useState(false);
   const [noticiaEmEdicao, setNoticiaEmEdicao] =
@@ -597,6 +611,51 @@ export default function AdminPage() {
     void carregarNoticias();
   }, [carregarNoticias]);
 
+  useEffect(() => {
+    let activo = true;
+
+    async function carregarEstatisticasAdmin() {
+      try {
+        const resposta = await fetch("/api/admin/estatisticas", {
+          method: "GET",
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok || !dados.sucesso) {
+          throw new Error(
+            dados.erro || "Não foi possível carregar os indicadores administrativos."
+          );
+        }
+
+        if (activo) {
+          setEstatisticasAdmin(dados as EstatisticasAdmin);
+          setErroEstatisticasAdmin("");
+        }
+      } catch (erro) {
+        if (activo) {
+          setErroEstatisticasAdmin(
+            erro instanceof Error
+              ? erro.message
+              : "Erro ao carregar os indicadores administrativos."
+          );
+        }
+      } finally {
+        if (activo) setCarregandoEstatisticasAdmin(false);
+      }
+    }
+
+    void carregarEstatisticasAdmin();
+
+    const intervalo = window.setInterval(carregarEstatisticasAdmin, 60_000);
+
+    return () => {
+      activo = false;
+      window.clearInterval(intervalo);
+    };
+  }, []);
   const estatisticas = useMemo(() => {
     const publicadas = noticias.filter(
       (item) => item.estado === "publicada"
@@ -1514,6 +1573,93 @@ export default function AdminPage() {
             </div>
           )}
 
+          {secao === "visao-geral" && (
+            <section style={{ ...estilos.cartao, ...estilos.painel }}>
+              <div style={estilos.painelCabecalho}>
+                <div>
+                  <h2 style={estilos.painelTitulo}>
+                    Indicadores de utilização da plataforma
+                  </h2>
+                  <p style={estilos.indicadorLegenda}>
+                    Dados internos reservados à administração.
+                  </p>
+                </div>
+              </div>
+
+              {erroEstatisticasAdmin && (
+                <p style={{ color: cores.vermelho, fontSize: 13 }}>
+                  {erroEstatisticasAdmin}
+                </p>
+              )}
+
+              <div
+                className="agro-admin-indicadores"
+                style={estilos.grelhaIndicadores}
+              >
+                {[
+                  {
+                    titulo: "Utilizadores registados",
+                    valor: estatisticasAdmin?.utilizadores,
+                    detalhe: "Contas registadas na plataforma",
+                  },
+                  {
+                    titulo: "Total de logins",
+                    valor: estatisticasAdmin?.logins,
+                    detalhe: "Registos de autenticação",
+                  },
+                  {
+                    titulo: "Utilizadores únicos",
+                    valor: estatisticasAdmin?.utilizadoresUnicos,
+                    detalhe: "Contas com pelo menos um login",
+                  },
+                  {
+                    titulo: "Online agora",
+                    valor: estatisticasAdmin?.online,
+                    detalhe: "Presença nos últimos 2 minutos",
+                  },
+                  {
+                    titulo: "Novos registos · 30 dias",
+                    valor: estatisticasAdmin?.novosRegistos,
+                    detalhe: "Contas criadas nos últimos 30 dias",
+                  },
+                ].map((item) => (
+                  <article
+                    key={item.titulo}
+                    style={{ ...estilos.cartao, ...estilos.indicador }}
+                  >
+                    <div style={estilos.indicadorTopo}>
+                      <span
+                        style={{
+                          color: cores.secundario,
+                          fontSize: 12,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {item.titulo}
+                      </span>
+                    </div>
+
+                    <p style={estilos.indicadorNumero}>
+                      {carregandoEstatisticasAdmin
+                        ? "—"
+                        : (item.valor ?? "—")}
+                    </p>
+                    <p style={estilos.indicadorLegenda}>
+                      {item.detalhe}
+                    </p>
+                  </article>
+                ))}
+              </div>
+
+              {estatisticasAdmin?.atualizadoEm && (
+                <p style={{ ...estilos.indicadorLegenda, marginTop: 12 }}>
+                  Actualizado: {new Date(
+                    estatisticasAdmin.atualizadoEm
+                  ).toLocaleString("pt-PT")}
+                </p>
+              )}
+            </section>
+          )}
           {secao === "visao-geral" && (
             <section style={{ ...estilos.cartao, ...estilos.painel }}>
               <div style={estilos.painelCabecalho}>

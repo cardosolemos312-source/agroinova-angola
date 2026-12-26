@@ -3,11 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 
 type Estatisticas = {
-  utilizadores: number;
-  logins: number;
-  utilizadoresUnicos: number;
-  online: number;
-  novosRegistos: number;
   empresas: number | null;
   fazendas: number | null;
   vendedores: number;
@@ -17,11 +12,6 @@ type Estatisticas = {
 };
 
 const indicadores = [
-  { chave: "utilizadores", titulo: "Utilizadores registados", cor: "#166534" },
-  { chave: "logins", titulo: "Total de logins", cor: "#0f766e" },
-  { chave: "utilizadoresUnicos", titulo: "Utilizadores únicos", cor: "#15803d" },
-  { chave: "online", titulo: "Online agora", cor: "#16a34a" },
-  { chave: "novosRegistos", titulo: "Novos registos · 30 dias", cor: "#0d9488" },
   { chave: "visitantes", titulo: "Visitantes", cor: "#0F766E" },
   { chave: "empresas", titulo: "Empresas registadas", cor: "#ca8a04" },
   { chave: "fazendas", titulo: "Fazendas registadas", cor: "#65a30d" },
