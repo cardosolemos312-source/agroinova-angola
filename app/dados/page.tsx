@@ -2021,8 +2021,8 @@ const dadosProvinciaisGrafico = useMemo(() => {
                 >
 
                   <div className="min-w-0">
-                    <p className="font-black">{item.titulo}</p>
-                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">
+                    <p className="font-black text-left" style={{ textAlign: "left" }}>{item.titulo}</p>
+                    <p className="mt-1 line-clamp-2 text-left text-xs leading-5 text-slate-500" style={{ textAlign: "left", wordSpacing: "normal" }}>
                       {item.descricao || "Não informado"}
                     </p>
                   </div>
