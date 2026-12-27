@@ -39,6 +39,13 @@ export default async function PerfilInstituicao({ params }: Props) {
 
   const cursos = cursosInstituicao ?? [];
 
+  const enderecoMapa = [
+    instituicao.endereco,
+    instituicao.municipio,
+    instituicao.provincia,
+    "Angola",
+  ].filter(Boolean).join(", ");
+
   return (
     <main className="min-h-screen bg-[#f6f8f5] text-[#17221b]">
       <header className="relative isolate overflow-hidden bg-[#103d25] text-white">
@@ -153,6 +160,7 @@ export default async function PerfilInstituicao({ params }: Props) {
           </div>
         </article>
 
+        <div className="space-y-5">
         <aside className="h-fit overflow-hidden rounded-2xl border border-[#dfe9df] bg-white shadow-sm">
           <div className="bg-[#174b2a] px-6 py-5 text-white">
             <p className="text-xs font-bold uppercase tracking-[.16em] text-[#b9e5c2]">
@@ -238,7 +246,73 @@ export default async function PerfilInstituicao({ params }: Props) {
               </p>
             )}
           </div>
-        </aside>
+</aside>
+
+        {enderecoMapa && (
+          <section className="overflow-hidden rounded-2xl border border-[#dfe9df] bg-white shadow-sm">
+            <div className="border-b border-[#e8eee7] bg-gradient-to-r from-[#f0f8f0] to-white px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e5f3e7] text-[#176534]">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="h-5 w-5"
+                    aria-hidden="true"
+                  >
+                    <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+                    <circle cx="12" cy="10" r="2.5" />
+                  </svg>
+                </span>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#438052]">
+                    Como chegar
+                  </p>
+                  <h2 className="text-lg font-extrabold text-[#174b2a]">
+                    Localização institucional
+                  </h2>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4">
+              <div className="overflow-hidden rounded-xl border border-[#e2eae1] bg-[#f3f8f3]">
+                <iframe
+                  title={`Mapa de localização de ${instituicao.nome}`}
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(enderecoMapa)}&output=embed`}
+                  className="h-56 w-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                />
+              </div>
+
+              <div className="mt-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#438052]">
+                  Endereço institucional
+                </p>
+                <p className="mt-2 text-sm font-semibold leading-6 text-slate-800">
+                  {instituicao.endereco || [instituicao.municipio, instituicao.provincia].filter(Boolean).join(" · ")}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {[instituicao.municipio, instituicao.provincia, "Angola"].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(enderecoMapa)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#176534] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#14532d]"
+              >
+                Ver localização e obter direcções ↗
+              </a>
+            </div>
+          </section>
+        )}
+        </div>
       </section>
       <CursosInstituicao cursos={cursos as unknown as Curso[]} />
       <footer className="border-t border-[#e0e8de] bg-white px-5 py-6 text-center text-xs text-slate-500">
