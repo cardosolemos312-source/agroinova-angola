@@ -11,7 +11,7 @@ import {
 } from "react";
 
 type Separador = "eventos" | "instituicoes" | "inscricoes";
-type Entidade = "evento" | "instituicao" | "inscricao";
+type Entidade = "evento" | "instituicao" | "curso" | "inscricao";
 
 type Evento = {
   id: number | string;
@@ -36,13 +36,63 @@ type Instituicao = {
   nome: string;
   sigla?: string;
   provincia?: string;
+  municipio?: string;
   tipo?: string;
   foco?: string;
+  descricao?: string;
+  endereco?: string;
+  email?: string;
+  telefone?: string;
+  whatsapp?: string;
   url?: string;
   imagem?: string;
   estado: string;
 };
 
+
+type Curso = {
+  id: number | string;
+  instituicao_id: number | string;
+  nome: string;
+  grau: string;
+  faculdade?: string | null;
+  area_cientifica?: string | null;
+  duracao?: string | null;
+  regime?: string | null;
+  modalidade?: string | null;
+  descricao?: string | null;
+  plano_curricular?: unknown[];
+  requisitos_acesso?: string | null;
+  documentos_necessarios?: string | null;
+  vagas?: number | null;
+  periodo_candidatura?: string | null;
+  propinas?: string | null;
+  url_candidatura?: string | null;
+  contacto_candidatura?: string | null;
+  estado: string;
+  instituicao?: { nome: string; sigla?: string };
+};
+
+const NOVO_CURSO = {
+  instituicao_id: "",
+  nome: "",
+  grau: "Licenciatura",
+  faculdade: "",
+  area_cientifica: "",
+  duracao: "",
+  regime: "Laboral",
+  modalidade: "Presencial",
+  descricao: "",
+  plano_curricular: "",
+  requisitos_acesso: "",
+  documentos_necessarios: "",
+  vagas: "",
+  periodo_candidatura: "",
+  propinas: "",
+  url_candidatura: "",
+  contacto_candidatura: "",
+  estado: "rascunho",
+};
 type Inscricao = {
   id: number | string;
   evento_id: number | string;
@@ -79,8 +129,14 @@ const NOVA_INSTITUICAO = {
   nome: "",
   sigla: "",
   provincia: "",
+  municipio: "",
   tipo: "Pública",
   foco: "",
+  descricao: "",
+  endereco: "",
+  email: "",
+  telefone: "",
+  whatsapp: "",
   url: "",
   imagem: "",
   estado: "rascunho",
@@ -119,6 +175,10 @@ export default function GestaoAgroAcademia() {
   const [separador, setSeparador] = useState<Separador>("eventos");
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [instituicoes, setInstituicoes] = useState<Instituicao[]>([]);
+  const [cursos, setCursos] = useState<Curso[]>([]);
+  const [cursoForm, setCursoForm] = useState({ ...NOVO_CURSO });
+  const [cursoFormAberto, setCursoFormAberto] = useState(false);
+  const [instituicaoCursosId, setInstituicaoCursosId] = useState<number | string | null>(null);
   const [inscricoes, setInscricoes] = useState<Inscricao[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [aGuardar, setAGuardar] = useState(false);
@@ -155,6 +215,7 @@ export default function GestaoAgroAcademia() {
       setInstituicoes(
         Array.isArray(dados.instituicoes) ? dados.instituicoes : [],
       );
+      setCursos(Array.isArray(dados.cursos) ? dados.cursos : []);
       setInscricoes(
         Array.isArray(dados.inscricoes) ? dados.inscricoes : [],
       );
@@ -171,6 +232,101 @@ export default function GestaoAgroAcademia() {
     void carregar();
   }, [carregar]);
 
+  function novoCurso() {
+    setErro("");
+    setSucesso("");
+    setEdicaoId(null);
+    setCursoForm({ ...NOVO_CURSO });
+    setCursoFormAberto(true);
+  }
+
+  function editarCurso(item: Curso) {
+    setEdicaoId(item.id);
+    setCursoForm({
+      ...NOVO_CURSO,
+      instituicao_id: String(item.instituicao_id),
+      nome: item.nome ?? "",
+      grau: item.grau ?? "",
+      faculdade: item.faculdade ?? "",
+      area_cientifica: item.area_cientifica ?? "",
+      duracao: item.duracao ?? "",
+      regime: item.regime ?? "",
+      modalidade: item.modalidade ?? "",
+      descricao: item.descricao ?? "",
+      plano_curricular: Array.isArray(item.plano_curricular)
+        ? item.plano_curricular.join("\n")
+        : "",
+      requisitos_acesso: item.requisitos_acesso ?? "",
+      documentos_necessarios: item.documentos_necessarios ?? "",
+      vagas: item.vagas == null ? "" : String(item.vagas),
+      periodo_candidatura: item.periodo_candidatura ?? "",
+      propinas: item.propinas ?? "",
+      url_candidatura: item.url_candidatura ?? "",
+      contacto_candidatura: item.contacto_candidatura ?? "",
+      estado: item.estado ?? NOVO_CURSO.estado,
+    });
+    setErro("");
+    setSucesso("");
+    setCursoFormAberto(true);
+  }
+
+  async function guardarCurso(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setAGuardar(true);
+    setErro("");
+    setSucesso("");
+
+    if (!cursoForm.instituicao_id || !cursoForm.nome.trim()) {
+      setErro("Seleccione a instituição e indique o nome do curso.");
+      setAGuardar(false);
+      return;
+    }
+
+    const dados = {
+      ...cursoForm,
+      instituicao_id: Number(cursoForm.instituicao_id),
+      vagas: cursoForm.vagas === "" ? null : Number(cursoForm.vagas),
+      plano_curricular: cursoForm.plano_curricular
+        .split("\n")
+        .map((item) => item.trim())
+        .filter(Boolean),
+    };
+
+    try {
+      const resposta = await fetch("/api/admin/agroacademia", {
+        method: edicaoId !== null ? "PATCH" : "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          edicaoId !== null
+            ? { entidade: "curso", id: edicaoId, dados }
+            : { entidade: "curso", dados },
+        ),
+      });
+
+      const resultado = await resposta.json();
+
+      if (!resposta.ok || resultado.sucesso === false) {
+        throw new Error(resultado.erro || "Não foi possível guardar o curso.");
+      }
+
+      setSucesso(edicaoId !== null
+        ? "Curso actualizado com sucesso."
+        : "Curso registado com sucesso.");
+      setCursoFormAberto(false);
+      setEdicaoId(null);
+      setCursoForm({ ...NOVO_CURSO });
+      await carregar();
+    } catch (erroCurso) {
+      setErro(
+        erroCurso instanceof Error
+          ? erroCurso.message
+          : "Erro ao guardar o curso.",
+      );
+    } finally {
+      setAGuardar(false);
+    }
+  }
   function novoRegisto() {
     setErro("");
     setSucesso("");
@@ -387,11 +543,25 @@ export default function GestaoAgroAcademia() {
       filtro(item.area || ""),
   );
 
+  const cursosFiltrados = cursos.filter((item) =>
+    [
+      item.nome,
+      item.grau,
+      item.faculdade,
+      item.area_cientifica,
+      item.instituicao?.nome,
+    ].some((valor) => filtro(String(valor || ""))),
+  );
+
   const instituicoesFiltradas = instituicoes.filter(
     (item) =>
       filtro(item.nome) ||
       filtro(item.sigla || "") ||
-      filtro(item.provincia || ""),
+      filtro(item.provincia || "") ||
+      filtro(item.municipio || "") ||
+      filtro(item.tipo || "") ||
+      filtro(item.foco || "") ||
+      filtro(item.descricao || ""),
   );
 
   const inscricoesFiltradas = inscricoes.filter(
@@ -673,7 +843,7 @@ export default function GestaoAgroAcademia() {
         style={campo}
       />
 
-      {formAberto && separador !== "inscricoes" && (
+      {formAberto && (separador === "eventos" || separador === "instituicoes") && (
         <form
           onSubmit={guardar}
           style={{
@@ -981,7 +1151,85 @@ export default function GestaoAgroAcademia() {
                   />
                 </label>
 
+
                 <label>
+                  <span style={rotulo}>Município</span>
+                  <input
+                    style={campo}
+                    value={instituicaoForm.municipio || ""}
+                    onChange={(e) =>
+                      setInstituicaoForm({
+                        ...instituicaoForm,
+                        municipio: e.target.value,
+                      })
+                    }
+                    placeholder="Município"
+                  />
+                </label>
+
+                <label>
+                  <span style={rotulo}>Endereço institucional</span>
+                  <input
+                    style={campo}
+                    value={instituicaoForm.endereco || ""}
+                    onChange={(e) =>
+                      setInstituicaoForm({
+                        ...instituicaoForm,
+                        endereco: e.target.value,
+                      })
+                    }
+                    placeholder="Endereço ou localização"
+                  />
+                </label>
+
+                <label>
+                  <span style={rotulo}>E-mail institucional</span>
+                  <input
+                    type="email"
+                    style={campo}
+                    value={instituicaoForm.email || ""}
+                    onChange={(e) =>
+                      setInstituicaoForm({
+                        ...instituicaoForm,
+                        email: e.target.value,
+                      })
+                    }
+                    placeholder="instituicao@exemplo.ao"
+                  />
+                </label>
+
+                <label>
+                  <span style={rotulo}>Telefone</span>
+                  <input
+                    type="tel"
+                    style={campo}
+                    value={instituicaoForm.telefone || ""}
+                    onChange={(e) =>
+                      setInstituicaoForm({
+                        ...instituicaoForm,
+                        telefone: e.target.value,
+                      })
+                    }
+                    placeholder="+244 ..."
+                  />
+                </label>
+
+                <label>
+                  <span style={rotulo}>WhatsApp institucional</span>
+                  <input
+                    type="tel"
+                    style={campo}
+                    value={instituicaoForm.whatsapp || ""}
+                    onChange={(e) =>
+                      setInstituicaoForm({
+                        ...instituicaoForm,
+                        whatsapp: e.target.value,
+                      })
+                    }
+                    placeholder="+244 ..."
+                  />
+                </label>
+<label>
                   <span style={rotulo}>Tipo</span>
                   <select
                     style={campo}
@@ -1081,6 +1329,22 @@ export default function GestaoAgroAcademia() {
                   }
                 />
               </label>
+              <label>
+                <span style={rotulo}>Descrição institucional</span>
+                <textarea
+                  rows={7}
+                  maxLength={10000}
+                  style={campo}
+                  value={instituicaoForm.descricao || ""}
+                  onChange={(e) =>
+                    setInstituicaoForm({
+                      ...instituicaoForm,
+                      descricao: e.target.value,
+                    })
+                  }
+                  placeholder="Apresentação da instituição, missão, enquadramento, actividades, investigação, serviços e contributo para o desenvolvimento nacional."
+                />
+              </label>
             </>
           )}
 
@@ -1114,6 +1378,159 @@ export default function GestaoAgroAcademia() {
         </form>
       )}
 
+      {(separador === "instituicoes" && instituicaoCursosId !== null && cursoFormAberto) && (
+        <form
+          onSubmit={guardarCurso}
+          style={{
+            background: "#fff",
+            border: `1px solid ${ESTILO.borda}`,
+            borderRadius: 14,
+            padding: 22,
+            marginBottom: 20,
+            display: "grid",
+            gap: 15,
+          }}
+        >
+          <h2 style={{ color: ESTILO.escuro, fontSize: 19, fontWeight: 800 }}>
+            {edicaoId !== null ? "Editar curso" : "Registar novo curso"}
+          </h2>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 14 }}>
+            <label>
+              <span style={rotulo}>Instituição de ensino *</span>
+              <select required disabled={instituicaoCursosId !== null} style={campo} value={cursoForm.instituicao_id}
+                onChange={(e) => setCursoForm({ ...cursoForm, instituicao_id: e.target.value })}>
+                <option value="">Seleccionar instituição</option>
+                {instituicoes.filter((i) => i.estado !== "arquivado").map((i) => (
+                  <option key={i.id} value={i.id}>{i.nome}{i.sigla ? ` (${i.sigla})` : ""}</option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              <span style={rotulo}>Nome do curso *</span>
+              <input required maxLength={250} style={campo} value={cursoForm.nome}
+                onChange={(e) => setCursoForm({ ...cursoForm, nome: e.target.value })} />
+            </label>
+
+            <label>
+              <span style={rotulo}>Grau académico *</span>
+              <select required style={campo} value={cursoForm.grau}
+                onChange={(e) => setCursoForm({ ...cursoForm, grau: e.target.value })}>
+                {["Licenciatura","Bacharelato","Mestrado","Doutoramento","Pós-graduação","Técnico Superior"].map((v) => <option key={v}>{v}</option>)}
+              </select>
+            </label>
+
+            <label>
+              <span style={rotulo}>Faculdade ou unidade orgânica</span>
+              <input style={campo} value={cursoForm.faculdade}
+                onChange={(e) => setCursoForm({ ...cursoForm, faculdade: e.target.value })} />
+            </label>
+
+            <label>
+              <span style={rotulo}>Área científica</span>
+              <input style={campo} value={cursoForm.area_cientifica}
+                onChange={(e) => setCursoForm({ ...cursoForm, area_cientifica: e.target.value })} />
+            </label>
+
+            <label>
+              <span style={rotulo}>Duração</span>
+              <input style={campo} placeholder="Ex.: 4 anos" value={cursoForm.duracao}
+                onChange={(e) => setCursoForm({ ...cursoForm, duracao: e.target.value })} />
+            </label>
+
+            <label>
+              <span style={rotulo}>Regime</span>
+              <select style={campo} value={cursoForm.regime}
+                onChange={(e) => setCursoForm({ ...cursoForm, regime: e.target.value })}>
+                {["Laboral","Pós-laboral","Diurno","Nocturno","Flexível"].map((v) => <option key={v}>{v}</option>)}
+              </select>
+            </label>
+
+            <label>
+              <span style={rotulo}>Modalidade</span>
+              <select style={campo} value={cursoForm.modalidade}
+                onChange={(e) => setCursoForm({ ...cursoForm, modalidade: e.target.value })}>
+                {["Presencial","Online","Híbrida"].map((v) => <option key={v}>{v}</option>)}
+              </select>
+            </label>
+
+            <label>
+              <span style={rotulo}>Número de vagas</span>
+              <input type="number" min="0" style={campo} value={cursoForm.vagas}
+                onChange={(e) => setCursoForm({ ...cursoForm, vagas: e.target.value })} />
+            </label>
+
+            <label>
+              <span style={rotulo}>Período de candidatura</span>
+              <input style={campo} value={cursoForm.periodo_candidatura}
+                onChange={(e) => setCursoForm({ ...cursoForm, periodo_candidatura: e.target.value })} />
+            </label>
+
+            <label>
+              <span style={rotulo}>Propinas e taxas</span>
+              <input style={campo} value={cursoForm.propinas}
+                onChange={(e) => setCursoForm({ ...cursoForm, propinas: e.target.value })} />
+            </label>
+
+            <label>
+              <span style={rotulo}>Contacto de candidatura</span>
+              <input style={campo} value={cursoForm.contacto_candidatura}
+                onChange={(e) => setCursoForm({ ...cursoForm, contacto_candidatura: e.target.value })} />
+            </label>
+
+            <label>
+              <span style={rotulo}>URL de candidatura</span>
+              <input type="url" style={campo} value={cursoForm.url_candidatura}
+                onChange={(e) => setCursoForm({ ...cursoForm, url_candidatura: e.target.value })} />
+            </label>
+
+            <label>
+              <span style={rotulo}>Estado</span>
+              <select style={campo} value={cursoForm.estado}
+                onChange={(e) => setCursoForm({ ...cursoForm, estado: e.target.value })}>
+                <option value="rascunho">Rascunho</option>
+                <option value="publicado">Publicado</option>
+                <option value="arquivado">Arquivado</option>
+              </select>
+            </label>
+          </div>
+
+          <label>
+            <span style={rotulo}>Descrição do curso</span>
+            <textarea rows={4} style={campo} value={cursoForm.descricao}
+              onChange={(e) => setCursoForm({ ...cursoForm, descricao: e.target.value })} />
+          </label>
+
+          <label>
+            <span style={rotulo}>Plano curricular (uma disciplina por linha)</span>
+            <textarea rows={7} style={campo} value={cursoForm.plano_curricular}
+              placeholder={"1.º Ano — 1.º Semestre\nIntrodução Ã  área científica\nMetodologia de investigação"}
+              onChange={(e) => setCursoForm({ ...cursoForm, plano_curricular: e.target.value })} />
+          </label>
+
+          <label>
+            <span style={rotulo}>Requisitos de acesso</span>
+            <textarea rows={3} style={campo} value={cursoForm.requisitos_acesso}
+              onChange={(e) => setCursoForm({ ...cursoForm, requisitos_acesso: e.target.value })} />
+          </label>
+
+          <label>
+            <span style={rotulo}>Documentos necessários</span>
+            <textarea rows={3} style={campo} value={cursoForm.documentos_necessarios}
+              onChange={(e) => setCursoForm({ ...cursoForm, documentos_necessarios: e.target.value })} />
+          </label>
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button type="submit" disabled={aGuardar} style={{ ...botaoPrincipal, opacity: aGuardar ? 0.6 : 1 }}>
+              {aGuardar ? "A guardar..." : edicaoId !== null ? "Guardar alterações" : "Criar curso"}
+            </button>
+            <button type="button" style={botao} onClick={() => { setCursoFormAberto(false); setEdicaoId(null); }}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
       {carregando ? (
         <div
           style={{
@@ -1365,7 +1782,7 @@ export default function GestaoAgroAcademia() {
                         fontWeight: 700,
                       }}
                     >
-                      Visitar site oficial ↗
+                      Visitar site oficial â†—
                     </a>
                   )}
                 </div>
@@ -1377,6 +1794,13 @@ export default function GestaoAgroAcademia() {
                     flexWrap: "wrap",
                   }}
                 >
+                  <button
+                    type="button"
+                    style={botao}
+                    onClick={() => setInstituicaoCursosId(instituicaoCursosId === item.id ? null : item.id)}
+                  >
+                    Cursos ({cursos.filter((c) => String(c.instituicao_id) === String(item.id)).length})
+                  </button>
                   <button
                     type="button"
                     style={botao}
@@ -1411,6 +1835,111 @@ export default function GestaoAgroAcademia() {
                     Eliminar
                   </button>
                 </div>
+                {instituicaoCursosId === item.id && (
+                  <div style={{
+                    gridColumn: "1 / -1",
+                    borderTop: `1px solid ${ESTILO.borda}`,
+                    paddingTop: 16,
+                    marginTop: 4,
+                    display: "grid",
+                    gap: 12,
+                  }}>
+                    <div style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 10,
+                    }}>
+                      <div>
+                        <strong style={{ color: ESTILO.escuro }}>
+                          Cursos da instituição
+                        </strong>
+                        <p style={{ color: ESTILO.secundario, fontSize: 12, marginTop: 3 }}>
+                          {item.nome}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        style={botaoPrincipal}
+                        onClick={() => {
+                          setCursoForm({
+                            ...NOVO_CURSO,
+                            instituicao_id: String(item.id),
+                          });
+                          setEdicaoId(null);
+                          setCursoFormAberto(true);
+                          setErro("");
+                          setSucesso("");
+                        }}
+                      >
+                        + Adicionar curso
+                      </button>
+                    </div>
+
+                    {cursos.filter((c) => String(c.instituicao_id) === String(item.id)).length === 0 ? (
+                      <p style={{ color: ESTILO.secundario, fontSize: 13, padding: 12, background: ESTILO.fundo, borderRadius: 9 }}>
+                        Ainda não existem cursos registados nesta instituição.
+                      </p>
+                    ) : (
+                      <div style={{ display: "grid", gap: 8 }}>
+                        {cursos
+                          .filter((c) => String(c.instituicao_id) === String(item.id))
+                          .map((curso) => (
+                            <div key={curso.id} style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              flexWrap: "wrap",
+                              gap: 10,
+                              padding: 12,
+                              border: `1px solid ${ESTILO.borda}`,
+                              borderRadius: 10,
+                            }}>
+                              <div>
+                                <strong style={{ fontSize: 13, color: ESTILO.escuro }}>
+                                  {curso.nome}
+                                </strong>
+                                <p style={{ fontSize: 12, color: ESTILO.secundario, marginTop: 3 }}>
+                                  {curso.grau} {curso.faculdade ? `· ${curso.faculdade}` : ""}
+                                  {" · "}{curso.estado}
+                                </p>
+                              </div>
+                              <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+                                <button
+                                  type="button"
+                                  style={botao}
+                                  onClick={() => {
+                                    editarCurso(curso);
+                                    setInstituicaoCursosId(item.id);
+                                    setCursoFormAberto(true);
+                                  }}
+                                >
+                                  Editar
+                                </button>
+                                {curso.estado !== "arquivado" && (
+                                  <button
+                                    type="button"
+                                    style={{ ...botao, color: "#b91c1c" }}
+                                    onClick={() => void arquivar("curso", curso.id)}
+                                  >
+                                    Arquivar
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  style={{ ...botao, color: "#b91c1c", borderColor: "#fecaca" }}
+                                  onClick={() => void eliminar("curso", curso.id)}
+                                >
+                                  Eliminar
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </article>
             ))
           )}

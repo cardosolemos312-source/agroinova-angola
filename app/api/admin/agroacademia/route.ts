@@ -6,13 +6,14 @@ import { obterSupabaseAdmin } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type Entidade = "evento" | "instituicao" | "inscricao";
+type Entidade = "evento" | "instituicao" | "inscricao" | "curso";
 type Dados = Record<string, unknown>;
 
 const TABELAS: Record<Entidade, string> = {
   evento: "agroinova_agroacademia_eventos",
   instituicao: "agroinova_agroacademia_instituicoes",
   inscricao: "agroinova_agroacademia_inscricoes",
+  curso: "agroinova_agroacademia_cursos",
 };
 
 const CAMPOS: Record<Entidade, string[]> = {
@@ -36,13 +37,39 @@ const CAMPOS: Record<Entidade, string[]> = {
     "nome",
     "sigla",
     "provincia",
+    "municipio",
     "tipo",
     "foco",
+    "descricao",
+    "endereco",
+    "email",
+    "telefone",
+    "whatsapp",
     "url",
     "imagem",
     "estado",
   ],
   inscricao: ["estado"],
+  curso: [
+    "instituicao_id",
+    "nome",
+    "grau",
+    "faculdade",
+    "area_cientifica",
+    "duracao",
+    "regime",
+    "modalidade",
+    "descricao",
+    "plano_curricular",
+    "requisitos_acesso",
+    "documentos_necessarios",
+    "vagas",
+    "periodo_candidatura",
+    "propinas",
+    "url_candidatura",
+    "contacto_candidatura",
+    "estado",
+  ],
 };
 
 function respostaErro(mensagem: string, status: number) {
@@ -148,6 +175,52 @@ function validarDados(
     }
   }
 
+  if (entidade === "curso") {
+    const instituicaoId = Number(dados.instituicao_id);
+
+    if (!Number.isSafeInteger(instituicaoId) || instituicaoId <= 0) {
+      return "Selecciona uma instituição válida para o curso.";
+    }
+
+    if (
+      typeof dados.nome !== "string" ||
+      !dados.nome.trim() ||
+      dados.nome.length > 250
+    ) {
+      return "Indica um nome válido para o curso.";
+    }
+
+    if (
+      typeof dados.grau !== "string" ||
+      !dados.grau.trim() ||
+      dados.grau.length > 100
+    ) {
+      return "Indica o grau académico do curso.";
+    }
+
+    if (
+      dados.plano_curricular !== undefined &&
+      !Array.isArray(dados.plano_curricular)
+    ) {
+      return "O plano curricular deve ser uma lista.";
+    }
+
+    if (
+      dados.vagas !== undefined &&
+      dados.vagas !== null &&
+      (!Number.isInteger(Number(dados.vagas)) || Number(dados.vagas) < 0)
+    ) {
+      return "O número de vagas deve ser um inteiro igual ou superior a zero.";
+    }
+
+    if (
+      dados.estado !== undefined &&
+      !["rascunho", "publicado", "arquivado"].includes(String(dados.estado))
+    ) {
+      return "O estado do curso é inválido.";
+    }
+  }
+
   if (
     entidade === "inscricao" &&
     !validarEstado(dados.estado)
@@ -162,7 +235,8 @@ function obterEntidade(valor: unknown): Entidade | null {
   if (
     valor === "evento" ||
     valor === "instituicao" ||
-    valor === "inscricao"
+    valor === "inscricao" ||
+    valor === "curso"
   ) {
     return valor;
   }
@@ -195,7 +269,7 @@ export async function GET() {
 
     const supabase = obterSupabaseAdmin();
 
-    const [eventos, instituicoes, inscricoes] = await Promise.all([
+    const [eventos, instituicoes, inscricoes, cursos] = await Promise.all([
       supabase
         .from(TABELAS.evento)
         .select("*")
@@ -210,10 +284,15 @@ export async function GET() {
         .from(TABELAS.inscricao)
         .select("*")
         .order("criado_em", { ascending: false }),
+
+      supabase
+        .from(TABELAS.curso)
+        .select("*")
+        .order("criado_em", { ascending: false }),
     ]);
 
     const erro =
-      eventos.error || instituicoes.error || inscricoes.error;
+      eventos.error || instituicoes.error || inscricoes.error || cursos.error;
 
     if (erro) {
       console.error(
@@ -246,6 +325,7 @@ export async function GET() {
         eventosArquivados,
         instituicoes: instituicoes.data ?? [],
         inscricoes: inscricoes.data ?? [],
+        cursos: cursos.data ?? [],
       },
       { headers: semCache() }
     );
@@ -291,9 +371,13 @@ export async function POST(request: Request) {
     const pedido = corpo as Record<string, unknown>;
     const entidade = obterEntidade(pedido.entidade);
 
-    if (entidade !== "evento" && entidade !== "instituicao") {
+    if (
+      entidade !== "evento" &&
+      entidade !== "instituicao" &&
+      entidade !== "curso"
+    ) {
       return respostaErro(
-        "So e permitido criar eventos ou instituicoes.",
+        "Só é permitido criar eventos, instituições ou cursos.",
         400
       );
     }
@@ -328,7 +412,7 @@ export async function POST(request: Request) {
       console.error("Erro ao criar registo:", error.message);
 
       return respostaErro(
-        "Nao foi possivel criar o registo.",
+        `Nao foi possivel criar o registo: ${error.message}`,
         500
       );
     }
@@ -587,6 +671,26 @@ export async function DELETE(request: Request) {
               "Evento arquivado. As inscricoes foram preservadas.",
           },
           { headers: semCache() }
+        );
+      }
+    }
+
+    if (entidade === "instituicao") {
+      const { data: cursosAssociados, error: erroCursos } = await supabase
+        .from(TABELAS.curso)
+        .select("id")
+        .eq("instituicao_id", id)
+        .limit(1);
+
+      if (erroCursos) {
+        console.error("Erro ao verificar cursos da instituição:", erroCursos.message);
+        return respostaErro("Não foi possível verificar os cursos associados à instituição.", 500);
+      }
+
+      if (cursosAssociados && cursosAssociados.length > 0) {
+        return respostaErro(
+          "Esta instituição possui cursos associados. Arquive a instituição em vez de a eliminar.",
+          409
         );
       }
     }

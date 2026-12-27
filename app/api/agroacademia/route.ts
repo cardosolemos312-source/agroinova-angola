@@ -8,7 +8,11 @@ export async function GET() {
   try {
     const supabase = obterSupabaseAdmin();
 
-    const [eventosResultado, instituicoesResultado] = await Promise.all([
+    const [
+      eventosResultado,
+      instituicoesResultado,
+      cursosResultado,
+    ] = await Promise.all([
       supabase
         .from("agroinova_agroacademia_eventos")
         .select(
@@ -24,13 +28,24 @@ export async function GET() {
       supabase
         .from("agroinova_agroacademia_instituicoes")
         .select(
-          "id, nome, sigla, provincia, tipo, foco, url, imagem, estado"
+          "id, nome, sigla, provincia, municipio, tipo, foco, descricao, endereco, email, telefone, whatsapp, url, imagem, estado"
+        )
+        .eq("estado", "publicado")
+        .order("nome", { ascending: true }),
+
+      supabase
+        .from("agroinova_agroacademia_cursos")
+        .select(
+          "id, instituicao_id, nome, grau, faculdade, area_cientifica, duracao, regime, modalidade, descricao, plano_curricular, requisitos_acesso, documentos_necessarios, vagas, periodo_candidatura, propinas, url_candidatura, contacto_candidatura, estado"
         )
         .eq("estado", "publicado")
         .order("nome", { ascending: true }),
     ]);
 
-    if (eventosResultado.error || instituicoesResultado.error) {
+    if (
+      eventosResultado.error ||
+      instituicoesResultado.error
+    ) {
       console.error("Erro ao consultar a AgroAcademia:", {
         eventos: eventosResultado.error?.message,
         instituicoes: instituicoesResultado.error?.message,
@@ -42,10 +57,20 @@ export async function GET() {
       );
     }
 
+    const instituicoes = instituicoesResultado.data ?? [];
+    const idsInstituicoesPublicadas = new Set(
+      instituicoes.map((instituicao) => String(instituicao.id))
+    );
+
+    const cursos = (cursosResultado.data ?? []).filter((curso) =>
+      idsInstituicoesPublicadas.has(String(curso.instituicao_id))
+    );
+
     return NextResponse.json(
       {
         eventos: eventosResultado.data ?? [],
-        instituicoes: instituicoesResultado.data ?? [],
+        instituicoes,
+        cursos,
       },
       {
         headers: {
